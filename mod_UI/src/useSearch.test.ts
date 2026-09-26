@@ -100,6 +100,33 @@ describe('useSearch Hook', () => {
     expect(mergeSearchLogs(['开始', 'CRAN 命中'], ['开始', 'CRAN 命中'])).toEqual(['开始', 'CRAN 命中']);
   });
 
+  it('R 检索结束后仅为全部来源未命中的包打开一次浏览器', async () => {
+    vi.mocked(tauriCore.invoke).mockImplementation(async (command, args) => {
+      if (command !== 'start_search') return null;
+      const miss = { package: 'missingPkg', realName: 'missingPkg', found: false, status: 'notFound', source: 'none' };
+      return { runId: (args as any).runId, stopped: false, logs: [], results: [
+        miss, { ...miss, source: 'cran' },
+        { ...miss, package: 'dplyr' },
+        { ...miss, package: 'dplyr', realName: 'dplyr', found: true, status: 'found', source: 'cran', latestVersion: '1.0' },
+        { ...miss, package: 'cancelledPkg', status: 'cancelled' },
+      ] };
+    });
+    const { result } = renderHook(() => useSearch(vi.fn()));
+    await act(async () => { await result.current.startSearch('missingPkg\ndplyr', defaultSettings, false, vi.fn(), vi.fn()); });
+    expect(vi.mocked(tauriCore.invoke).mock.calls.filter(([cmd]) => cmd === 'open_package_search'))
+      .toEqual([['open_package_search', { packageName: 'missingPkg', ecosystem: 'r' }]]);
+  });
+
+  it('停止的 R 检索不会自动打开浏览器', async () => {
+    vi.mocked(tauriCore.invoke).mockImplementation(async (_command, args) => ({
+      runId: (args as any).runId, stopped: true, logs: [],
+      results: [{ package: 'missingPkg', found: false, status: 'notFound', source: 'none' }],
+    }));
+    const { result } = renderHook(() => useSearch(vi.fn()));
+    await act(async () => { await result.current.startSearch('missingPkg', defaultSettings, false, vi.fn(), vi.fn()); });
+    expect(tauriCore.invoke).not.toHaveBeenCalledWith('open_package_search', expect.anything());
+  });
+
   it('合并最终响应日志时会补齐未通过事件到达的尾部日志', () => {
     expect(mergeSearchLogs(['开始'], ['开始', 'CRAN 命中', '检索完成'])).toEqual(['开始', 'CRAN 命中', '检索完成']);
   });

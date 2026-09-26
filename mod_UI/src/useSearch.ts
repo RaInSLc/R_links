@@ -165,7 +165,10 @@ export function useSearch(setStatus: SetStatus) {
       setDependencyGraph(clean.dependencyGraph || null);
       setStageTimings(clean.stageTimings || []);
       setStatus(clean.stopped ? "检索任务已停止" : "检索完成，脚本已自动刷新");
-      if (!clean.stopped) onSetMethodAuto();
+      if (!clean.stopped) {
+        onSetMethodAuto();
+        await openMissingRPackages(clean.results, response.results);
+      }
     } catch (error) {
       if (runId === activeSearchRunId.current) {
         setStatus(`检索失败: ${formatError(error)}`);
@@ -207,6 +210,7 @@ export function useSearch(setStatus: SetStatus) {
       if (clean.runId !== activeSearchRunId.current) return;
       hasSearchEvidenceRef.current = clean.results.length > 0 || clean.logs.length > 0;
       setResults(clean.results); setLogs(clean.logs); setDependencyGraph(null); setStatus(clean.stopped ? "检索任务已停止" : "R 二进制包检索完成");
+      if (!clean.stopped) await openMissingRPackages(clean.results, response.results);
     } catch (error) {
       if (runId === activeSearchRunId.current) setStatus(`R 二进制包检索失败: ${formatError(error)}`);
     } finally {
@@ -328,6 +332,18 @@ export function useSearch(setStatus: SetStatus) {
       setStatus(`取消包检索失败: ${formatError(error)}`);
       return false;
     }
+  }
+
+  async function openMissingRPackages(finalResults: SearchResult[], rawResults: SearchResult[]) {
+    // 一个来源未命中不代表整个包未命中，以整轮最终结果为准。
+    const found = new Set(finalResults.filter((item) => item.found).map((item) => item.package));
+    // 清洗会将未知状态降级为 notFound，只有后端明确未命中才自动打开。
+    const confirmed = new Set((Array.isArray(rawResults) ? rawResults : [])
+      .filter((item) => item?.status === "notFound" && item.found === false).map((item) => item.package));
+    const missing = [...new Set(finalResults
+      .filter((item) => !item.found && confirmed.has(item.package) && !found.has(item.package))
+      .map((item) => item.package))];
+    if (missing.length) await openSearchTabs(missing.join("\n"), false, "r");
   }
 
   async function openSearchTabs(input: string, inputTooLarge: boolean, ecosystem?: string, rules?: InputRules) {
