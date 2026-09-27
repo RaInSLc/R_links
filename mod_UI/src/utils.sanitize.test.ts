@@ -107,6 +107,7 @@ describe("sanitizeStatus", () => {
     expect(sanitizeStatus("notFound")).toBe("notFound");
     expect(sanitizeStatus("timeout")).toBe("timeout");
     expect(sanitizeStatus("rateLimited")).toBe("rateLimited");
+    expect(sanitizeStatus("generated")).toBe("generated");
   });
 
   it("defaults to notFound for invalid values", () => {

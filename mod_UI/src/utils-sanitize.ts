@@ -73,7 +73,7 @@ export function safeSource(value: unknown) {
   return Object.prototype.hasOwnProperty.call(sourceNames, source) ? source : "none";
 }
 
-const STATUS_VALUES = ["found", "notFound", "timeout", "rateLimited", "error"];
+const STATUS_VALUES = ["found", "notFound", "timeout", "rateLimited", "error", "generated"];
 const STAGE_VALUES = ["queued", "cacheHit", "searching", "retrying", "final"];
 
 export function safeStatus(value: unknown) {

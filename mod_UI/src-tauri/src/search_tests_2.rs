@@ -4,6 +4,52 @@ use super::*;
 mod tests {
     use super::*;
     use crate::search_sanitize::{MAX_SEARCH_LOG_CHARS, SEARCH_LOG_EMPTY_MESSAGE};
+
+    #[tokio::test]
+    async fn cran来源提示不会查询bioc或github() {
+        let mut logs = Vec::new();
+        let cancelled = AtomicBool::new(false);
+        let budget = RequestBudget::new(20);
+        let timed_out = AtomicBool::new(false);
+        let settings = Settings {
+            full_search: true,
+            ..Default::default()
+        };
+        let client = build_client(&settings).unwrap();
+        let mut context = SearchContext {
+            log_emitter: None,
+            client: &client,
+            settings: &settings,
+            cancelled: &cancelled,
+            budget: &budget,
+            deadline: Instant::now() + Duration::from_secs(10),
+            timed_out: &timed_out,
+            logs: &mut logs,
+            result_limit_reached: false,
+            github_rate_limited: false,
+        };
+        let package = PackageInput {
+            raw: "demo cran".into(),
+            name: "demo".into(),
+            version: String::new(),
+            source_hint: Some("cran".into()),
+        };
+        MOCK_GET_TEXT.with(|mock| {
+            *mock.borrow_mut() = Some(Box::new(|url| {
+                assert!(!url.contains("bioconductor.org"));
+                if url.contains("index.html") {
+                    Ok(Some("<td>Version:</td><td>1.0.0</td>".into()))
+                } else {
+                    Ok(None)
+                }
+            }))
+        });
+        let mut results = Vec::new();
+        search_one_package(&mut context, &mut results, &package, 0, 1).await;
+        MOCK_GET_TEXT.with(|mock| *mock.borrow_mut() = None);
+        assert_eq!(results.iter().filter(|result| result.found).count(), 1);
+        assert_eq!(results[0].source, "cran");
+    }
     #[test]
     fn downgrades_untrusted_progress_results_before_emit() {
         let result = sanitize_search_result_for_emit(SearchResult {

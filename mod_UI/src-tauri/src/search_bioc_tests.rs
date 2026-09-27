@@ -5,6 +5,46 @@ mod tests {
     use super::*;
 
     #[tokio::test]
+    async fn 指定版本在历史中不存在时不回退release() {
+        let mut logs = Vec::new();
+        let cancelled = AtomicBool::new(false);
+        let budget = RequestBudget::new(100);
+        let timed_out = AtomicBool::new(false);
+        let settings = Settings::default();
+        let client = build_client(&settings).unwrap();
+        let mut context = SearchContext {
+            log_emitter: None,
+            client: &client,
+            settings: &settings,
+            cancelled: &cancelled,
+            budget: &budget,
+            deadline: Instant::now() + Duration::from_secs(10),
+            timed_out: &timed_out,
+            logs: &mut logs,
+            result_limit_reached: false,
+            github_rate_limited: false,
+        };
+        let package = PackageInput {
+            raw: "demo 9.9.9 bioc".into(),
+            name: "demo".into(),
+            version: "9.9.9".into(),
+            source_hint: Some("bioc".into()),
+        };
+        MOCK_GET_TEXT.with(|mock| {
+            *mock.borrow_mut() = Some(Box::new(|url| {
+                if url.contains("/release/") {
+                    Ok(Some("<td>Version:</td><td>1.0.0</td>".into()))
+                } else {
+                    Ok(None)
+                }
+            }))
+        });
+        let result = search_bioconductor(&mut context, &package).await.unwrap();
+        MOCK_GET_TEXT.with(|mock| *mock.borrow_mut() = None);
+        assert!(result.is_empty());
+    }
+
+    #[tokio::test]
     async fn bioc_history_continues_after_single_version_request_failure() {
         let mut logs = Vec::new();
         let cancelled = AtomicBool::new(false);

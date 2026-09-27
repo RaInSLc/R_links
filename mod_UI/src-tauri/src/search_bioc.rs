@@ -22,6 +22,8 @@ pub(crate) async fn search_bioconductor(
                         {
                             return Ok(vec![history]);
                         }
+                        context.log(&format!("Bioconductor 未找到指定版本 {}", package.version));
+                        return Ok(Vec::new());
                     }
                     context.log(&format!("Bioconductor Release 命中版本 {release_version}"));
                     return Ok(vec![found_result(

@@ -210,7 +210,7 @@ export function useSearch(setStatus: SetStatus) {
       if (clean.runId !== activeSearchRunId.current) return;
       hasSearchEvidenceRef.current = clean.results.length > 0 || clean.logs.length > 0;
       setResults(clean.results); setLogs(clean.logs); setDependencyGraph(null); setStatus(clean.stopped ? "检索任务已停止" : "R 二进制包检索完成");
-      if (!clean.stopped) await openMissingRPackages(clean.results, response.results);
+      // 二进制模式仅生成命令，不把“未验证”误当作未找到并打开浏览器。
     } catch (error) {
       if (runId === activeSearchRunId.current) setStatus(`R 二进制包检索失败: ${formatError(error)}`);
     } finally {

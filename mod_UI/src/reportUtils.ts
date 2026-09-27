@@ -35,7 +35,7 @@ export function mergeInstallCommands(results: SearchResult[], settings: Settings
 export const CACHE_FEEDBACK_SOURCES = new Set(["cran", "bioc", "biocGit", "github", "r-forge"]);
 
 export function isPlainMissingResult(result: SearchResult) {
-  return !result.found && !["timeout", "rateLimited", "error"].includes(result.status || "");
+  return !result.found && !["timeout", "rateLimited", "error", "generated"].includes(result.status || "");
 }
 
 export function isErrorResult(result: SearchResult) {

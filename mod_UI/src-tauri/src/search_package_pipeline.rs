@@ -30,6 +30,7 @@ pub(crate) async fn search_one_package(
         ));
 
         let had_found_before = has_found_result_for_package(results, &loop_package.name);
+        let source_hint = loop_package.source_hint.as_deref();
         if loop_package.name.contains('/') {
             match search_explicit_github(context, &loop_package).await {
                 Ok(Some(result)) => {
@@ -41,22 +42,26 @@ pub(crate) async fn search_one_package(
                 }
             }
         } else {
-            match search_cran(context, &loop_package).await {
-                Ok(Some(result)) => {
-                    results.push(result);
-                }
-                Ok(None) => {}
-                Err(error) => {
-                    context.log(&format!(
-                        "CRAN 检索失败（{}）: {error}",
-                        context.settings.cran_mirror
-                    ));
-                    errors.push(format!("CRAN 检索失败: {error}"));
+            if source_hint.is_none() || source_hint == Some("cran") {
+                match search_cran(context, &loop_package).await {
+                    Ok(Some(result)) => {
+                        results.push(result);
+                    }
+                    Ok(None) => {}
+                    Err(error) => {
+                        context.log(&format!(
+                            "CRAN 检索失败（{}）: {error}",
+                            context.settings.cran_mirror
+                        ));
+                        errors.push(format!("CRAN 检索失败: {error}"));
+                    }
                 }
             }
 
-            if (context.settings.full_search
-                || !has_found_result_for_package(results, &loop_package.name))
+            if (source_hint == Some("bioc")
+                || (source_hint.is_none()
+                    && (context.settings.full_search
+                        || !has_found_result_for_package(results, &loop_package.name))))
                 && !context.should_stop()
             {
                 match search_bioconductor(context, &loop_package).await {
@@ -72,8 +77,10 @@ pub(crate) async fn search_one_package(
                 }
             }
 
-            if (context.settings.full_search
-                || !has_found_result_for_package(results, &loop_package.name))
+            if (source_hint == Some("github")
+                || (source_hint.is_none()
+                    && (context.settings.full_search
+                        || !has_found_result_for_package(results, &loop_package.name))))
                 && !context.should_stop()
             {
                 match search_github(context, &loop_package).await {
@@ -115,8 +122,9 @@ pub(crate) async fn search_one_package(
                 }
             }
 
-            if (context.settings.full_search
-                || !has_found_result_for_package(results, &loop_package.name))
+            if source_hint.is_none()
+                && (context.settings.full_search
+                    || !has_found_result_for_package(results, &loop_package.name))
                 && !context.should_stop()
             {
                 context.log("尝试 R-Forge 仓库检索...");
