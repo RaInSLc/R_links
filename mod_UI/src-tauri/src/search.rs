@@ -53,6 +53,9 @@ pub(crate) use search_result::*;
 #[path = "search_bioc_tests.rs"]
 mod search_bioc_tests;
 #[cfg(test)]
+#[path = "search_cran_tests.rs"]
+mod search_cran_tests;
+#[cfg(test)]
 #[path = "search_tests_1.rs"]
 mod search_tests_1;
 #[cfg(test)]

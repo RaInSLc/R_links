@@ -70,21 +70,9 @@ pub(crate) fn generate_command_with_lib(
                 .unwrap_or(&repository)
                 .to_string();
 
-            let repo_with_ref = if !effective_version.is_empty() {
-                let clean_ver = if effective_version.starts_with('v') {
-                    effective_version.clone()
-                } else {
-                    format!("v{}", effective_version)
-                };
-                format!("{}@{}", repository, clean_ver)
-            } else {
-                repository
-            };
-
-            effective_version.clear();
             format!(
                 "remotes::install_github(\"{}\", upgrade = \"never\", dependencies = {dependencies}{lib_arg})",
-                escape_r(&repo_with_ref), lib_arg = lib_arg
+                escape_r(&repository), lib_arg = lib_arg
             )
         }
         "base" => format!(

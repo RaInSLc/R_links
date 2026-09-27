@@ -49,14 +49,20 @@ pub(crate) async fn search_cran(
     let version = html.as_deref().and_then(extract_html_version);
 
     if let Some(version) = version {
-        context.log(&format!("CRAN 命中版本 {version}"));
-        return Ok(Some(found_result(
-            package,
-            &version,
-            "",
-            &package.name,
-            "cran",
-        )));
+        if package.version.is_empty() || version_compatible(&version, &package.version) {
+            context.log(&format!("CRAN 命中版本 {version}"));
+            return Ok(Some(found_result(
+                package,
+                &version,
+                "",
+                &package.name,
+                "cran",
+            )));
+        }
+        context.log(&format!(
+            "CRAN 当前版本 {version} 不满足请求 {}，尝试 Archive",
+            package.version
+        ));
     }
 
     // 如果主页请求失败（404），或者主页中无法提取出版本号（例如包已被移出 CRAN 官方主页并归档）
@@ -118,6 +124,13 @@ pub(crate) async fn search_r_forge(
     let text = get_text(context, R_FORGE_PACKAGES_URL).await?;
     if let Some(content) = text {
         if let Some(version) = find_package_in_r_forge_dcf(&content, &package.name) {
+            if !package.version.is_empty() && !version_compatible(&version, &package.version) {
+                context.log(&format!(
+                    "R-Forge 当前版本 {version} 不满足请求 {}",
+                    package.version
+                ));
+                return Ok(None);
+            }
             context.log(&format!("R-Forge 命中版本 {version}"));
             return Ok(Some(found_result(
                 package,

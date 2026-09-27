@@ -275,7 +275,7 @@ pub(crate) fn generate_script_inner(
 
     let mut script = output.join("\r\n") + "\r\n";
     if options.append_verify && !packages_for_verify.is_empty() {
-        let verify = generate_verify_script(&packages_for_verify);
+        let verify = generate_verify_script(&packages_for_verify, options.r_lib_path.trim());
         script.push_str(&verify);
     }
     validate_script_size(&script)?;
@@ -329,25 +329,40 @@ pub(crate) fn generate_check_system_script(packages: &[PackageInput]) -> Result<
     Ok(script)
 }
 
-pub(crate) fn generate_verify_script(packages: &[PackageInput]) -> String {
+pub(crate) fn generate_verify_script(packages: &[PackageInput], r_lib_path: &str) -> String {
     let names = packages
         .iter()
         .map(|item| format!("\"{}\"", escape_r(&local_package_name(&item.name))))
         .collect::<Vec<_>>()
         .join(", ");
+    let versions = packages
+        .iter()
+        .map(|item| format!("\"{}\"", escape_r(&item.version)))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let lib = if r_lib_path.is_empty() {
+        "NULL".to_string()
+    } else {
+        format!("\"{}\"", escape_r(r_lib_path))
+    };
     format!(
         "\r\n# ===== 安装结果验证 =====\r\n\
          packages <- c({names})\r\n\
-         results <- sapply(packages, function(p) {{\r\n\
-         \x20 ver <- tryCatch(as.character(packageVersion(p)), error = function(e) NA)\r\n\
-         \x20 if (!is.na(ver)) {{\r\n\
+         expected_versions <- c({versions})\r\n\
+         verify_lib <- {lib}\r\n\
+         results <- mapply(function(p, expected) {{\r\n\
+         \x20 installed <- requireNamespace(p, quietly = TRUE, lib.loc = verify_lib)\r\n\
+         \x20 ver <- if (installed) tryCatch(as.character(packageVersion(p, lib.loc = verify_lib)), error = function(e) NA_character_) else NA_character_\r\n\
+         \x20 loaded <- installed && tryCatch({{ suppressPackageStartupMessages(library(p, character.only = TRUE, lib.loc = verify_lib)); TRUE }}, error = function(e) FALSE)\r\n\
+         \x20 version_ok <- !is.na(ver) && (!nzchar(expected) || ver == expected || startsWith(ver, paste0(expected, \".\")))\r\n\
+         \x20 if (installed && loaded && version_ok) {{\r\n\
          \x20   cat(sprintf(\"[OK] %s (v%s)\\n\", p, ver))\r\n\
          \x20   return(TRUE)\r\n\
          \x20 }} else {{\r\n\
-         \x20   cat(sprintf(\"[FAIL] %s\\n\", p))\r\n\
+         \x20   cat(sprintf(\"[FAIL] %s (expected=%s, actual=%s, loaded=%s)\\n\", p, expected, ifelse(is.na(ver), \"missing\", ver), loaded))\r\n\
          \x20   return(FALSE)\r\n\
          \x20 }}\r\n\
-         }})\r\n\
+         }}, packages, expected_versions, SIMPLIFY = TRUE)\r\n\
          cat(sprintf(\"\\n=== 验证完成: %d/%d 包安装成功 ===\\n\", sum(results, na.rm=TRUE), length(results)))\r\n"
     )
 }

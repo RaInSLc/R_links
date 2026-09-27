@@ -97,7 +97,8 @@ mod tests {
         )
         .expect("GitHub 智能路由带版本结果应可生成带有 ref 的 install_github");
 
-        assert!(output.contains("remotes::install_github(\"owner/demo@v1.2.3\""));
+        assert!(output.contains("remotes::install_github(\"owner/demo\""));
+        assert!(!output.contains("owner/demo@v1.2.3"));
     }
 
     #[test]
@@ -328,11 +329,13 @@ mod tests {
                 source_hint: None,
             },
         ];
-        let verify = generate_verify_script(&packages);
+        let verify = generate_verify_script(&packages, "D:/R/library");
         assert!(verify.contains("\"dplyr\""));
         assert!(verify.contains("\"demo\""));
         assert!(!verify.contains("owner/demo"));
-        assert!(verify.contains("packageVersion(p)"));
+        assert!(verify.contains("packageVersion(p, lib.loc = verify_lib)"));
+        assert!(verify.contains("verify_lib <- \"D:/R/library\""));
+        assert!(verify.contains("requireNamespace(p, quietly = TRUE, lib.loc = verify_lib)"));
         assert!(verify.contains("[OK]"));
         assert!(verify.contains("[FAIL]"));
         assert!(verify.contains("验证完成"));
@@ -356,7 +359,7 @@ mod tests {
 
         assert!(output.contains("install.packages(\"dplyr\""));
         assert!(output.contains("# ===== 安装结果验证 ====="));
-        assert!(output.contains("packageVersion(p)"));
+        assert!(output.contains("packageVersion(p, lib.loc = verify_lib)"));
     }
 
     #[test]
