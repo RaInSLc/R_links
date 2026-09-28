@@ -47,7 +47,9 @@ pub(crate) fn validate_search_request_url_with_mirror(
                     let owner = segments[0];
                     let repo = segments[1];
                     let branch = segments[2];
-                    let file = *segments.last().unwrap();
+                    // 不变量：前置守卫已保证 segments.len() >= 4，
+                    // 末段索引必然有效（避免 unwrap，防未来改动守卫时引入 panic）。
+                    let file = segments[segments.len() - 1];
                     let subdir_count = segments.len() - 4;
 
                     let mut repo_path = format!("{owner}/{repo}");

@@ -41,6 +41,16 @@ pub(crate) fn parse_inputs(input: &str) -> Result<Vec<PackageInput>, String> {
     parse_inputs_filtered(input, &InputRules::default())
 }
 
+/// 行数预算检查：超过 `MAX_PACKAGE_LINES` 立即报错。
+/// `parse_inputs_filtered` 的 5 处解析分支（托管行 / Markdown 表格 / URL /
+/// 本地归档路径 / 普通分段）共用，消除重复的超限判断。
+fn check_line_budget(count: usize) -> Result<(), String> {
+    if count > MAX_PACKAGE_LINES {
+        return Err(format!("单次最多处理 {MAX_PACKAGE_LINES} 行输入"));
+    }
+    Ok(())
+}
+
 pub fn parse_inputs_filtered(input: &str, rules: &InputRules) -> Result<Vec<PackageInput>, String> {
     validate_input_size(input)?;
 
@@ -65,9 +75,7 @@ pub fn parse_inputs_filtered(input: &str, rules: &InputRules) -> Result<Vec<Pack
                 let pkg = parse_input_line(item)
                     .ok_or_else(|| format!("第 {} 行包管理器输入格式无效", line_idx + 1))?;
                 packages.push(pkg);
-                if packages.len() > MAX_PACKAGE_LINES {
-                    return Err(format!("单次最多处理 {MAX_PACKAGE_LINES} 行输入"));
-                }
+                check_line_budget(packages.len())?;
             }
             continue;
         }
@@ -77,9 +85,7 @@ pub fn parse_inputs_filtered(input: &str, rules: &InputRules) -> Result<Vec<Pack
             }
             if let Some(pkg) = parse_input_line(&markdown_line) {
                 packages.push(pkg);
-                if packages.len() > MAX_PACKAGE_LINES {
-                    return Err(format!("单次最多处理 {MAX_PACKAGE_LINES} 行输入"));
-                }
+                check_line_budget(packages.len())?;
                 continue;
             }
             return Err(format!("第 {} 行 Markdown 表格输入格式无效", line_idx + 1));
@@ -95,9 +101,7 @@ pub fn parse_inputs_filtered(input: &str, rules: &InputRules) -> Result<Vec<Pack
             } else {
                 return Err(format!("第 {line_num} 行 URL 输入格式无效"));
             }
-            if packages.len() > MAX_PACKAGE_LINES {
-                return Err(format!("单次最多处理 {MAX_PACKAGE_LINES} 行输入"));
-            }
+            check_line_budget(packages.len())?;
             continue;
         }
 
@@ -108,9 +112,7 @@ pub fn parse_inputs_filtered(input: &str, rules: &InputRules) -> Result<Vec<Pack
             } else {
                 return Err(format!("第 {line_num} 行本地归档路径格式无效"));
             }
-            if packages.len() > MAX_PACKAGE_LINES {
-                return Err(format!("单次最多处理 {MAX_PACKAGE_LINES} 行输入"));
-            }
+            check_line_budget(packages.len())?;
             continue;
         }
 
@@ -176,9 +178,7 @@ pub fn parse_inputs_filtered(input: &str, rules: &InputRules) -> Result<Vec<Pack
             let pkg = pkg_opt
                 .ok_or_else(|| format!("第 {line_num} 行第 {} 段输入格式无效", seg_idx + 1))?;
             packages.push(pkg);
-            if packages.len() > MAX_PACKAGE_LINES {
-                return Err(format!("单次最多处理 {MAX_PACKAGE_LINES} 行输入"));
-            }
+            check_line_budget(packages.len())?;
         }
     }
     Ok(packages)

@@ -91,6 +91,10 @@ pub async fn search_packages(
             break;
         }
 
+        // 语义澄清：`batch_size` 恒等于剩余包数，因此外层 while 实际上单轮
+        // 即顺序处理完全部剩余包，并不存在分批推进的语义；暂停/取消/预算/
+        // 超时检查发生在每轮开头与每个包边界。保留现有结构仅为最小改动，
+        // 后续如需真正的分批执行（如暂停检查点更密集）再行重构。
         let batch_size = packages.len() - processed;
         let batch = &packages[processed..processed + batch_size];
         let batch_start = processed;
