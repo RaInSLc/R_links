@@ -15,7 +15,9 @@ pub(crate) const BIOC_VERSIONS: &[&str] = &[
 pub(crate) const BIOC_CATEGORIES: &[&str] =
     &["bioc", "data/annotation", "data/experiment", "workflows"];
 pub(crate) const MAX_TEXT_RESPONSE_BYTES: usize = 512 * 1024;
-pub(crate) const MAX_DESCRIPTION_BYTES: usize = 64 * 1024;
+/// 限长常量统一收敛到 `crate::limits`，此处仅保留 re-export 以维持
+/// `crate::search::MAX_DESCRIPTION_BYTES` 既有引用路径不变。
+pub(crate) use crate::limits::MAX_DESCRIPTION_BYTES;
 pub(crate) const MAX_DESCRIPTION_LINES: usize = 1_000;
 pub(crate) const MAX_DESCRIPTION_LINE_CHARS: usize = 2_048;
 pub(crate) const MAX_JSON_RESPONSE_BYTES: usize = 1024 * 1024;

@@ -1,7 +1,9 @@
 use crate::logic::{is_valid_package_name, normalize_github_repository};
 use crate::models::SearchResult;
 
-pub(crate) const MAX_RESULT_MESSAGE_CHARS: usize = 256;
+/// 结果 `message` 限长统一收敛到 `crate::limits`（512，与前端对齐），
+/// 此处仅保留 re-export 以维持既有引用路径不变。
+pub(crate) use crate::limits::MAX_RESULT_MESSAGE_CHARS;
 pub(crate) const MAX_SEARCH_LOG_CHARS: usize = 512;
 pub(crate) const SEARCH_LOG_EMPTY_MESSAGE: &str = "日志内容为空或已被清理";
 
@@ -29,7 +31,35 @@ pub(crate) fn clean_result_real_name(source: &str, value: &str, fallback: &str) 
     }
 }
 
+/// 仓库字段清洗模式：emit 路径从严（未知来源仅允许空仓库、cran 不认 `archive`
+/// 简写），脚本生成路径从宽（允许 `archive` 简写与受限的未知来源仓库）。
+/// 两套语义此前是两份近乎重复的实现，现收敛为单一核心 + 参数化差异。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RepositoryCleanMode {
+    /// 结果发射（emit）前的清洗：从严。
+    Emit,
+    /// 脚本生成前的清洗：从宽（需接受 `repository == "archive"` 的归档简写）。
+    Generate,
+}
+
+/// emit 路径入口（保持既有签名与语义不变）。
 pub(crate) fn clean_result_repository(source: &str, value: &str) -> Option<String> {
+    clean_result_repository_with(source, value, RepositoryCleanMode::Emit)
+}
+
+/// 脚本生成路径入口（供 `result_validation` 调用，替代其本地重复实现）。
+pub(crate) fn clean_result_repository_for_generation(
+    source: &str,
+    value: &str,
+) -> Option<String> {
+    clean_result_repository_with(source, value, RepositoryCleanMode::Generate)
+}
+
+fn clean_result_repository_with(
+    source: &str,
+    value: &str,
+    mode: RepositoryCleanMode,
+) -> Option<String> {
     let trimmed = value.trim();
     match source {
         "github" => {
@@ -55,6 +85,7 @@ pub(crate) fn clean_result_repository(source: &str, value: &str) -> Option<Strin
         }
         "cran" => {
             if trimmed.is_empty()
+                || (mode == RepositoryCleanMode::Generate && trimmed == "archive")
                 || (trimmed.starts_with("https://cran.r-project.org/src/contrib/Archive/")
                     && trimmed.ends_with(".tar.gz"))
             {
@@ -70,7 +101,18 @@ pub(crate) fn clean_result_repository(source: &str, value: &str) -> Option<Strin
                 None
             }
         }
-        _ => trimmed.is_empty().then(String::new),
+        _ => match mode {
+            RepositoryCleanMode::Emit => trimmed.is_empty().then(String::new),
+            RepositoryCleanMode::Generate => {
+                if trimmed.len() <= crate::models::MAX_FIELD_CHARS
+                    && !trimmed.chars().any(char::is_control)
+                {
+                    Some(trimmed.to_string())
+                } else {
+                    None
+                }
+            }
+        },
     }
 }
 

@@ -1,8 +1,8 @@
+use crate::limits::MAX_RESULT_MESSAGE_CHARS;
 use crate::models::{SearchResult, MAX_FIELD_CHARS};
 const MAX_GENERATE_SEARCH_RESULTS: usize = 8_000;
 const MAX_VERSION_CHARS: usize = 64;
 const MAX_RESULT_SOURCE_CHARS: usize = 16;
-const MAX_RESULT_MESSAGE_CHARS: usize = 512;
 use crate::logic::*;
 
 pub(crate) fn validate_search_results_count(results: &[SearchResult]) -> Result<(), String> {
@@ -159,7 +159,8 @@ pub(crate) fn sanitize_search_result(result: &SearchResult) -> Option<SearchResu
     let requested_version = clean_result_version(&result.requested_version).unwrap_or_default();
     let latest_version = clean_result_version(&result.latest_version).unwrap_or_default();
     let source = clean_result_source(&result.source)?;
-    let repository = clean_result_repository(&source, &result.repository)?;
+    let repository =
+        crate::search_sanitize::clean_result_repository_for_generation(&source, &result.repository)?;
     let clean_real_name = clean_result_package(&result.real_name);
     let real_name_is_valid = clean_real_name.is_some();
     let real_name = clean_real_name.unwrap_or_else(|| package.clone());
@@ -244,57 +245,8 @@ pub(crate) fn clean_result_source(value: &str) -> Option<String> {
     }
 }
 
-pub(crate) fn clean_result_repository(source: &str, value: &str) -> Option<String> {
-    let trimmed = value.trim();
-    match source {
-        "github" => {
-            if trimmed.is_empty() {
-                Some(String::new())
-            } else {
-                normalize_github_repository(trimmed)
-            }
-        }
-        "biocGit" => {
-            if trimmed.is_empty() || is_valid_bioc_version(trimmed) {
-                Some(trimmed.to_string())
-            } else {
-                None
-            }
-        }
-        "r-forge" => {
-            if trimmed.is_empty() || trimmed == "http://R-Forge.R-project.org" {
-                Some(trimmed.to_string())
-            } else {
-                None
-            }
-        }
-        "cran" => {
-            if trimmed.is_empty()
-                || trimmed == "archive"
-                || (trimmed.starts_with("https://cran.r-project.org/src/contrib/Archive/")
-                    && trimmed.ends_with(".tar.gz"))
-            {
-                Some(trimmed.to_string())
-            } else {
-                None
-            }
-        }
-        "cran-binary" => {
-            if trimmed.starts_with("https://packagemanager.posit.co/") && trimmed.ends_with('/') {
-                Some(trimmed.to_string())
-            } else {
-                None
-            }
-        }
-        _ => {
-            if trimmed.len() <= MAX_FIELD_CHARS && !trimmed.chars().any(char::is_control) {
-                Some(trimmed.to_string())
-            } else {
-                None
-            }
-        }
-    }
-}
+// `clean_result_repository` 已收敛为 `search_sanitize` 中的单一实现；
+// 本模块按脚本生成口径（允许 `archive` 简写等）调用其 Generate 入口。
 
 pub(crate) fn clean_result_text(value: &str) -> String {
     truncate_utf8_bytes(

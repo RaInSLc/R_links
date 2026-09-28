@@ -1,4 +1,5 @@
 use super::dependency_parse::parse_description;
+use crate::limits::MAX_DEPENDENCY_METADATA_BYTES;
 use crate::logic::{is_valid_package_name, normalize_github_repository};
 use crate::search_urls::validate_search_request_url_with_mirror;
 
@@ -132,10 +133,10 @@ pub(crate) async fn fetch_description(
             .await?
         {
             Ok(mut resp) if resp.status().is_success() => {
-                const MAX_DESCRIPTION_BYTES: usize = 8 * 1024 * 1024;
+                // 依赖路径上限见 limits::MAX_DEPENDENCY_METADATA_BYTES（含 Bioc PACKAGES 索引）。
                 if resp
                     .content_length()
-                    .is_some_and(|length| length > MAX_DESCRIPTION_BYTES as u64)
+                    .is_some_and(|length| length > MAX_DEPENDENCY_METADATA_BYTES as u64)
                 {
                     continue;
                 }
@@ -145,7 +146,7 @@ pub(crate) async fn fetch_description(
                         .await?
                         .map_err(|error| error.to_string())?
                 {
-                    if body.len().saturating_add(chunk.len()) > MAX_DESCRIPTION_BYTES {
+                    if body.len().saturating_add(chunk.len()) > MAX_DEPENDENCY_METADATA_BYTES {
                         return Err("依赖元数据超过读取限制".to_string());
                     }
                     body.extend_from_slice(&chunk);

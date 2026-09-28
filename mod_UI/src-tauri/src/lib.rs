@@ -8,6 +8,7 @@ mod commands_settings_runtime;
 mod dependency;
 #[cfg(test)]
 mod integration_baselines;
+mod limits;
 mod logic;
 mod models;
 mod search;
