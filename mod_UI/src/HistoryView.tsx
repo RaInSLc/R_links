@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo, Fragment } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef, Fragment } from "react";
 import { PanelHeader, EmptyState } from "./components";
 import type { HistoryRecord } from "./utils";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
@@ -11,15 +11,17 @@ interface HistoryViewProps {
   onCopyRecord: (record: HistoryRecord) => void;
   onDeleteRecord: (id: string) => void;
   onClearAll: () => void;
+  onImportFile: (file: File) => void;
 }
 
 export function HistoryView({
   history = [], historySearch = "", onHistorySearchChange = () => {},
-  onApplyRecord, onCopyRecord, onDeleteRecord, onClearAll,
+  onApplyRecord, onCopyRecord, onDeleteRecord, onClearAll, onImportFile,
 }: HistoryViewProps) {
   const [sortBy, setSortBy] = useState<"time" | "name">("time");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [histNavIndex, setHistNavIndex] = useState(-1);
+  const importInputRef = useRef<HTMLInputElement>(null);
 
   const parseCreatedAt = (value: string) => {
     const timestamp = Number(value);
@@ -99,6 +101,17 @@ export function HistoryView({
         <PanelHeader step="历史" title="最近生成的命令" meta="最多保留 10000 条" />
         <div style={{ display: "flex", gap: "8px", alignItems: "center", marginRight: "16px" }}>
           <input
+            ref={importInputRef}
+            type="file"
+            accept="application/json,.json"
+            hidden
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) onImportFile(file);
+              event.target.value = "";
+            }}
+          />
+          <input
             type="text"
             placeholder="搜索包名、来源或命令..."
             value={historySearch}
@@ -126,6 +139,20 @@ export function HistoryView({
               {sortBy === "time" ? "时间↓" : "名称A-Z"}
             </button>
           )}
+          <button
+            type="button"
+            className="button ghost"
+            style={{
+              padding: "4px 10px",
+              fontSize: "11px",
+              height: "30px",
+              minHeight: "auto",
+              whiteSpace: "nowrap",
+            }}
+            onClick={() => importInputRef.current?.click()}
+          >
+            导入JSON
+          </button>
           {history.length > 0 && (
             <>
               {selectedIds.size > 0 && (

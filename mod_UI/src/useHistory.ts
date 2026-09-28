@@ -9,6 +9,21 @@ import {
 
 type SetStatus = (s: string) => void;
 
+const MAX_HISTORY_IMPORT_BYTES = 5 * 1024 * 1024;
+
+function historyRecordKey(record: HistoryRecord) {
+  return record.id || [record.command, record.packageName, record.createdAt].join("\u0000");
+}
+
+function readHistoryFile(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
+    reader.onerror = () => reject(reader.error ?? new Error("无法读取文件"));
+    reader.readAsText(file);
+  });
+}
+
 export function useHistory(setStatus: SetStatus) {
   const [history, setHistoryState] = useState<HistoryRecord[]>([]);
   const [historySearch, setHistorySearch] = useState("");
@@ -111,6 +126,45 @@ export function useHistory(setStatus: SetStatus) {
     }
   }
 
+  async function importHistoryFile(file: File) {
+    if (!file.name.toLowerCase().endsWith(".json")) {
+      setStatus("历史导入失败: 请选择 JSON 文件");
+      return;
+    }
+    if (file.size > MAX_HISTORY_IMPORT_BYTES) {
+      setStatus("历史导入失败: 文件不能超过 5 MB");
+      return;
+    }
+    try {
+      const parsed: unknown = JSON.parse(await readHistoryFile(file));
+      if (!Array.isArray(parsed)) {
+        setStatus("历史导入失败: JSON 顶层必须是数组");
+        return;
+      }
+      const imported = sanitizeHistoryList(parsed).filter((record) => record.command);
+      if (imported.length === 0) {
+        setStatus("历史导入失败: 未找到有效命令记录");
+        return;
+      }
+      let addedCount = 0;
+      await enqueueHistorySave((current) => {
+        const known = new Set(current.map(historyRecordKey));
+        const added = imported.filter((record) => {
+          const key = historyRecordKey(record);
+          if (known.has(key)) return false;
+          known.add(key);
+          return true;
+        });
+        addedCount = added.length;
+        return [...added, ...current];
+      });
+      const skippedCount = imported.length - addedCount;
+      setStatus(`已导入 ${addedCount} 条历史记录${skippedCount ? `，跳过 ${skippedCount} 条重复记录` : ""}`);
+    } catch (error) {
+      setStatus(`历史导入失败: ${formatError(error)}`);
+    }
+  }
+
   return {
     history, historySearch, setHistorySearch,
     sanitizeHistoryList,
@@ -118,5 +172,6 @@ export function useHistory(setStatus: SetStatus) {
     copyHistoryRecord,
     deleteHistoryRecord,
     clearAllHistory,
+    importHistoryFile,
   };
 }

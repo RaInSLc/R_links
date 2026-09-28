@@ -121,4 +121,45 @@ describe('useHistory Hook', () => {
     expect(result.current.history).toHaveLength(0);
     expect(setStatus).toHaveBeenCalledWith('历史记录已删除');
   });
+
+  it('应导入 JSON 历史记录并跳过重复项', async () => {
+    const current = [{
+      id: '1', command: 'install.packages("ggplot2")', packageName: 'ggplot2',
+      version: '3.4.0', toolName: 'RLinks', createdAt: '2026-06-24T12:00:00Z',
+    }];
+    vi.mocked(tauriCore.invoke).mockImplementation(async (cmd, args) => {
+      if (cmd === 'load_history') return current;
+      if (cmd === 'save_history') return (args as any).history;
+      return null;
+    });
+    const setStatus = vi.fn();
+    const { result } = renderHook(() => useHistory(setStatus));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
+    const file = new File([JSON.stringify([
+      current[0],
+      { id: '2', command: 'install.packages("dplyr")', packageName: 'dplyr', createdAt: '2026-06-25T12:00:00Z' },
+    ])], 'history.json', { type: 'application/json' });
+
+    await act(async () => { await result.current.importHistoryFile(file); });
+
+    expect(tauriCore.invoke).toHaveBeenCalledWith('save_history', {
+      history: expect.arrayContaining([expect.objectContaining({ id: '1' }), expect.objectContaining({ id: '2' })]),
+    });
+    expect(result.current.history).toHaveLength(2);
+    expect(setStatus).toHaveBeenCalledWith('已导入 1 条历史记录，跳过 1 条重复记录');
+  });
+
+  it('应拒绝无有效命令的历史 JSON', async () => {
+    vi.mocked(tauriCore.invoke).mockResolvedValue([]);
+    const setStatus = vi.fn();
+    const { result } = renderHook(() => useHistory(setStatus));
+    const file = new File([JSON.stringify([{ id: '1', packageName: 'dplyr' }])], 'history.json', {
+      type: 'application/json',
+    });
+
+    await act(async () => { await result.current.importHistoryFile(file); });
+
+    expect(tauriCore.invoke).not.toHaveBeenCalledWith('save_history', expect.anything());
+    expect(setStatus).toHaveBeenCalledWith('历史导入失败: 未找到有效命令记录');
+  });
 });

@@ -38,6 +38,7 @@ describe("HistoryView", () => {
         onCopyRecord={() => {}}
         onDeleteRecord={() => {}}
         onClearAll={() => {}}
+        onImportFile={() => {}}
       />
     );
 
@@ -55,6 +56,7 @@ describe("HistoryView", () => {
         onCopyRecord={() => {}}
         onDeleteRecord={() => {}}
         onClearAll={() => {}}
+        onImportFile={() => {}}
       />
     );
 
@@ -73,6 +75,7 @@ describe("HistoryView", () => {
         onCopyRecord={() => {}}
         onDeleteRecord={handleDelete}
         onClearAll={() => {}}
+        onImportFile={() => {}}
       />
     );
 
@@ -93,6 +96,7 @@ describe("HistoryView", () => {
         onCopyRecord={() => {}}
         onDeleteRecord={() => {}}
         onClearAll={handleClearAll}
+        onImportFile={() => {}}
       />
     );
 
@@ -110,9 +114,32 @@ describe("HistoryView", () => {
         onCopyRecord={() => {}}
         onDeleteRecord={() => {}}
         onClearAll={() => {}}
+        onImportFile={() => {}}
       />
     );
 
     expect(screen.getByText("dplyr")).toBeInTheDocument();
+  });
+
+  it("passes the selected JSON file to the import callback", () => {
+    const handleImport = vi.fn();
+    const { container } = render(
+      <HistoryView
+        history={mockHistory}
+        historySearch=""
+        onHistorySearchChange={() => {}}
+        onApplyRecord={() => {}}
+        onCopyRecord={() => {}}
+        onDeleteRecord={() => {}}
+        onClearAll={() => {}}
+        onImportFile={handleImport}
+      />
+    );
+    const file = new File(["[]"], "history.json", { type: "application/json" });
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+
+    fireEvent.change(input, { target: { files: [file] } });
+
+    expect(handleImport).toHaveBeenCalledWith(file);
   });
 });

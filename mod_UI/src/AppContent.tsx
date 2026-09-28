@@ -54,7 +54,11 @@ export function AppContent() {
     updateSettingsFromUser, replaceSettingsFromUser, acceptSettingValue,
     persistSettings, clearSavedToken,
   } = settingsHook;
-  const { history, historySearch, setHistorySearch, sanitizeHistoryList, enqueueHistorySave, copyHistoryRecord, deleteHistoryRecord, clearAllHistory } = historyHook;
+  const {
+    history, historySearch, setHistorySearch, sanitizeHistoryList,
+    enqueueHistorySave, copyHistoryRecord, deleteHistoryRecord,
+    clearAllHistory, importHistoryFile,
+  } = historyHook;
   const latestInputRef = useRef(localStorage.getItem("rlinks_input") || ""); const copyWithLineNumbersRef = useRef(false);
   useEffect(() => { copyWithLineNumbersRef.current = copyWithLineNumbers; }, [copyWithLineNumbers]);
   const packageCount = useMemo(() => activeInputLineCount(input, inputRules), [input, inputRules]);
@@ -164,6 +168,7 @@ export function AppContent() {
     view, setView, status, searching, packageCount, results, history, historySearch,
     foundCount: uniqueFoundCount,
     onHistorySearchChange: setHistorySearch, onCopyRecord: copyHistoryRecord, onDeleteRecord: deleteHistoryRecord, onClearAll: clearAllHistory,
+    onImportFile: (file) => { void importHistoryFile(file); },
     summaryProgress: packageCount ? Math.min(100, uniqueFoundCount / packageCount * 100) : 0,
     input, inputTooLarge, inputProfile, method, conditional, installDependencies, parallelInstall, ecosystem, pipIndex, condaChannels, rBinaryMirror,
     showRemoteVersion, verifyInstall, settings, smartSuggestions, script,
