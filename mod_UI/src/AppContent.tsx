@@ -56,7 +56,7 @@ export function AppContent() {
   } = settingsHook;
   const {
     history, historySearch, setHistorySearch, sanitizeHistoryList,
-    enqueueHistorySave, copyHistoryRecord, deleteHistoryRecord,
+    enqueueHistorySave, copyHistoryRecord, deleteHistoryRecord, deleteHistoryRecords,
     clearAllHistory, importHistoryFile,
   } = historyHook;
   const latestInputRef = useRef(localStorage.getItem("rlinks_input") || ""); const copyWithLineNumbersRef = useRef(false);
@@ -167,7 +167,7 @@ export function AppContent() {
   const checkedProps: AppPagesProps = {
     view, setView, status, searching, packageCount, results, history, historySearch,
     foundCount: uniqueFoundCount,
-    onHistorySearchChange: setHistorySearch, onCopyRecord: copyHistoryRecord, onDeleteRecord: deleteHistoryRecord, onClearAll: clearAllHistory,
+    onHistorySearchChange: setHistorySearch, onCopyRecord: copyHistoryRecord, onDeleteRecord: deleteHistoryRecord, onDeleteRecords: deleteHistoryRecords, onClearAll: clearAllHistory,
     onImportFile: (file) => { void importHistoryFile(file); },
     summaryProgress: packageCount ? Math.min(100, uniqueFoundCount / packageCount * 100) : 0,
     input, inputTooLarge, inputProfile, method, conditional, installDependencies, parallelInstall, ecosystem, pipIndex, condaChannels, rBinaryMirror,

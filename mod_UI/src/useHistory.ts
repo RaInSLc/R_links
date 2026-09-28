@@ -117,6 +117,24 @@ export function useHistory(setStatus: SetStatus) {
     }
   }
 
+  async function deleteHistoryRecords(ids: string[]) {
+    if (ids.length === 0) return;
+    const drop = new Set(ids);
+    try {
+      // P1-3: 批量删除只做一次状态过滤 + 单次落盘，
+      // 避免逐条删除触发 N 次全量历史序列化与原子写。
+      let removed = 0;
+      await enqueueHistorySave((current) => {
+        const next = current.filter((record) => !drop.has(record.id));
+        removed = current.length - next.length;
+        return next;
+      });
+      setStatus(`已删除 ${removed} 条历史记录`);
+    } catch (error) {
+      setStatus(`历史保存失败: ${formatError(error)}`);
+    }
+  }
+
   async function clearAllHistory() {
     try {
       await enqueueHistorySave(() => []);
@@ -171,6 +189,7 @@ export function useHistory(setStatus: SetStatus) {
     enqueueHistorySave,
     copyHistoryRecord,
     deleteHistoryRecord,
+    deleteHistoryRecords,
     clearAllHistory,
     importHistoryFile,
   };

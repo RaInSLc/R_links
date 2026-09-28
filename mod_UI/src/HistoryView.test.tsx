@@ -37,6 +37,7 @@ describe("HistoryView", () => {
         onApplyRecord={() => {}}
         onCopyRecord={() => {}}
         onDeleteRecord={() => {}}
+        onDeleteRecords={() => {}}
         onClearAll={() => {}}
         onImportFile={() => {}}
       />
@@ -55,6 +56,7 @@ describe("HistoryView", () => {
         onApplyRecord={() => {}}
         onCopyRecord={() => {}}
         onDeleteRecord={() => {}}
+        onDeleteRecords={() => {}}
         onClearAll={() => {}}
         onImportFile={() => {}}
       />
@@ -74,6 +76,7 @@ describe("HistoryView", () => {
         onApplyRecord={() => {}}
         onCopyRecord={() => {}}
         onDeleteRecord={handleDelete}
+        onDeleteRecords={() => {}}
         onClearAll={() => {}}
         onImportFile={() => {}}
       />
@@ -95,6 +98,7 @@ describe("HistoryView", () => {
         onApplyRecord={() => {}}
         onCopyRecord={() => {}}
         onDeleteRecord={() => {}}
+        onDeleteRecords={() => {}}
         onClearAll={handleClearAll}
         onImportFile={() => {}}
       />
@@ -113,6 +117,7 @@ describe("HistoryView", () => {
         onApplyRecord={() => {}}
         onCopyRecord={() => {}}
         onDeleteRecord={() => {}}
+        onDeleteRecords={() => {}}
         onClearAll={() => {}}
         onImportFile={() => {}}
       />
@@ -131,6 +136,7 @@ describe("HistoryView", () => {
         onApplyRecord={() => {}}
         onCopyRecord={() => {}}
         onDeleteRecord={() => {}}
+        onDeleteRecords={() => {}}
         onClearAll={() => {}}
         onImportFile={handleImport}
       />

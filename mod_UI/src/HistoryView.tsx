@@ -10,13 +10,15 @@ interface HistoryViewProps {
   onApplyRecord: (record: HistoryRecord) => void;
   onCopyRecord: (record: HistoryRecord) => void;
   onDeleteRecord: (id: string) => void;
+  /** 批量删除：一次状态过滤 + 单次落盘，供"删除选中"使用。 */
+  onDeleteRecords: (ids: string[]) => void;
   onClearAll: () => void;
   onImportFile: (file: File) => void;
 }
 
 export function HistoryView({
   history = [], historySearch = "", onHistorySearchChange = () => {},
-  onApplyRecord, onCopyRecord, onDeleteRecord, onClearAll, onImportFile,
+  onApplyRecord, onCopyRecord, onDeleteRecord, onDeleteRecords, onClearAll, onImportFile,
 }: HistoryViewProps) {
   const [sortBy, setSortBy] = useState<"time" | "name">("time");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -90,7 +92,8 @@ export function HistoryView({
 
   const deleteSelected = () => {
     if (window.confirm(`确定删除选中的 ${selectedIds.size} 条记录？`)) {
-      selectedIds.forEach((id) => onDeleteRecord(id));
+      // P1-3: 走批量删除路径，一次落盘；逐条 onDeleteRecord 接口保留给单条删除。
+      void onDeleteRecords([...selectedIds]);
       setSelectedIds(new Set());
     }
   };
@@ -175,7 +178,10 @@ export function HistoryView({
                   if (cmds.length === 0) return;
                   try {
                     await writeText(cmds.join("\n"));
-                  } catch { /* ignore */ }
+                  } catch (error) {
+                    // P2-10: 复制失败不应静默吞掉，至少留下可排查的告警日志。
+                    console.warn("复制历史命令失败", error);
+                  }
                 }}
               >
                 复制全部
