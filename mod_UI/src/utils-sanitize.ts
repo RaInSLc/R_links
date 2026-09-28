@@ -32,21 +32,20 @@ const SEARCH_STAGE_TIMING_LIMIT = 10;
 const SEARCH_STAGE_DURATION_LIMIT_MS = 86_400_000;
 const STAGE_TIMING_KEY = "stage";
 const CONTROL_CHAR_RE = /[\p{C}]/gu;
+// 模块级单例：TextEncoder/TextDecoder 构造开销大，热路径必须复用。
 const encoder = new TextEncoder();
+const decoder = new TextDecoder();
 
 export const utf8Length = (value: string) => encoder.encode(value).length;
 
 export function truncateUtf8Bytes(value: string, limit: number) {
-  if (utf8Length(value) <= limit) return value;
-  let bytes = 0;
-  let out = "";
-  for (const c of value) {
-    const n = utf8Length(c);
-    if (bytes + n > limit) break;
-    bytes += n;
-    out += c;
-  }
-  return out;
+  // 整体编码一次后按字节截断，再回退到 UTF-8 字符边界，避免切断多字节字符。
+  // 修复前逐字符 encode，长列表合并热路径会产生海量临时 Uint8Array。
+  const bytes = encoder.encode(value);
+  if (bytes.length <= limit) return value;
+  let cut = Math.max(0, Math.floor(limit));
+  while (cut > 0 && (bytes[cut] & 0xc0) === 0x80) cut -= 1;
+  return decoder.decode(bytes.subarray(0, cut));
 }
 
 function stripControl(value: string): string {
