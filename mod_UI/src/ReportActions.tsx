@@ -44,6 +44,8 @@ const download = (
   onStatusChange(`已导出 ${name}`);
 };
 const selectionKey = (result: SearchResult) => `${result.package}\u0001${result.requestedVersion}\u0001${result.source}\u0001${result.repository}\u0001${result.realName}`;
+/** 安装命令未生成时需要拦截的按钮（按 data-action 标记，避免依赖中文文案正则）。 */
+const COMMAND_PENDING_BLOCKED_ACTIONS = new Set(["copy-selected", "copy-all", "copy-script", "export-csv"]);
 
 export function ReportActions({
   results,
@@ -182,17 +184,18 @@ export function ReportActions({
     );
   };
   return <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }} onClickCapture={(event) => {
-    const text = (event.target as HTMLElement).closest("button")?.textContent || "";
-    if (commandsPending && /复制选中|复制全部指令|复制为脚本|导出 CSV/.test(text)) { event.preventDefault(); event.stopPropagation(); onStatusChange("安装命令尚未生成，请稍后重试"); }
+    // P2-6: 用 data-action 属性识别需拦截的按钮；中文文案正则匹配在改文案时会静默失效。
+    const action = (event.target as HTMLElement).closest("button")?.getAttribute("data-action") || "";
+    if (commandsPending && COMMAND_PENDING_BLOCKED_ACTIONS.has(action)) { event.preventDefault(); event.stopPropagation(); onStatusChange("安装命令尚未生成，请稍后重试"); }
   }}>
     {found.length > 0 && <button type="button" className="button ghost compact-btn" disabled={searching || commandsPending} title="合并选中包；未选中时合并全部。无指定版本的 CRAN/Bioconductor 包安装镜像当前版本，显式版本及其他来源保留原指令。" onClick={() => {
       try { void copy(mergeInstallCommands(selected.length ? selected : found, settings), "已复制合并指令", onStatusChange); }
       catch (error) { onStatusChange(`合并失败: ${String(error)}`); }
     }}>合并指令</button>}
     {results.some(isPlainMissingResult) && <button type="button" className="button ghost compact-btn" onClick={() => { const names = uniquePackages(results.filter(isPlainMissingResult)); void copy(names.join("\n"), `已复制 ${names.length} 个未找到的包名`, onStatusChange); }}>复制未找到</button>}
-    {selected.length > 0 && <button type="button" className="button ghost compact-btn" onClick={() => void copy([...new Set(selected.map(getInstallCommand))].join("\n"), `已复制选中安装指令`, onStatusChange)}>复制选中({selected.length})</button>}
-    {found.length > 0 && <><button type="button" className="button ghost compact-btn" onClick={() => void copy([...new Set(found.map(getInstallCommand))].join("\n"), `已复制 ${new Set(found.map(getInstallCommand)).size} 条安装指令`, onStatusChange)}>复制全部指令</button><button type="button" className="button ghost compact-btn" onClick={() => void copy([...new Set(found.map((r) => r.package))].join("\n"), "已复制包名", onStatusChange)}>复制包名</button><button type="button" className="button ghost compact-btn" onClick={() => void copy(`c(${[...new Set(found.map((r) => r.package))].map((name) => `"${name}"`).join(", ")})`, "已复制 R 向量", onStatusChange)}>复制 R 向量</button><button type="button" className="button ghost compact-btn" onClick={script}>复制为脚本</button><button type="button" className="button ghost compact-btn" onClick={() => void openPages()}>打开来源网页</button><button type="button" className="button ghost compact-btn" onClick={() => exportDeclaration("renv")}>导出 renv.lock</button><button type="button" className="button ghost compact-btn" onClick={() => exportDeclaration("description")}>导出 DESCRIPTION</button></>}
+    {selected.length > 0 && <button type="button" data-action="copy-selected" className="button ghost compact-btn" onClick={() => void copy([...new Set(selected.map(getInstallCommand))].join("\n"), `已复制选中安装指令`, onStatusChange)}>复制选中({selected.length})</button>}
+    {found.length > 0 && <><button type="button" data-action="copy-all" className="button ghost compact-btn" onClick={() => void copy([...new Set(found.map(getInstallCommand))].join("\n"), `已复制 ${new Set(found.map(getInstallCommand)).size} 条安装指令`, onStatusChange)}>复制全部指令</button><button type="button" className="button ghost compact-btn" onClick={() => void copy([...new Set(found.map((r) => r.package))].join("\n"), "已复制包名", onStatusChange)}>复制包名</button><button type="button" className="button ghost compact-btn" onClick={() => void copy(`c(${[...new Set(found.map((r) => r.package))].map((name) => `"${name}"`).join(", ")})`, "已复制 R 向量", onStatusChange)}>复制 R 向量</button><button type="button" data-action="copy-script" className="button ghost compact-btn" onClick={script}>复制为脚本</button><button type="button" className="button ghost compact-btn" onClick={() => void openPages()}>打开来源网页</button><button type="button" className="button ghost compact-btn" onClick={() => exportDeclaration("renv")}>导出 renv.lock</button><button type="button" className="button ghost compact-btn" onClick={() => exportDeclaration("description")}>导出 DESCRIPTION</button></>}
     {results.some((r) => !r.found) && <button type="button" className="button ghost compact-btn" disabled={searching} onClick={() => onRetryMissing(uniquePackages(results.filter((r) => !r.found)))}>重试全部失败</button>}{results.some(isErrorResult) && <button type="button" className="button ghost compact-btn" disabled={searching} onClick={() => onRetryMissing(uniquePackages(results.filter(isErrorResult)))}>重试异常</button>}
-    <button type="button" className="button ghost compact-btn" onClick={exportCsv}>导出 CSV</button><button type="button" className="button ghost compact-btn" onClick={() => void copy(JSON.stringify({ generatedAt: new Date().toISOString(), searchDurationMs: searchDuration, packageCount, uniqueFoundCount, results }, null, 2), `已复制 JSON（${results.length} 条结果）`, onStatusChange)}>复制 JSON</button><button type="button" className="button ghost compact-btn" onClick={exportMarkdown}>导出 MD</button><button type="button" className="button ghost compact-btn" onClick={summary}>复制摘要</button>
+    <button type="button" data-action="export-csv" className="button ghost compact-btn" onClick={exportCsv}>导出 CSV</button><button type="button" className="button ghost compact-btn" onClick={() => void copy(JSON.stringify({ generatedAt: new Date().toISOString(), searchDurationMs: searchDuration, packageCount, uniqueFoundCount, results }, null, 2), `已复制 JSON（${results.length} 条结果）`, onStatusChange)}>复制 JSON</button><button type="button" className="button ghost compact-btn" onClick={exportMarkdown}>导出 MD</button><button type="button" className="button ghost compact-btn" onClick={summary}>复制摘要</button>
   </div>;
 }

@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import {
   MAX_INPUT_CHARS,
   extractSystemRequirements,
@@ -35,6 +35,11 @@ export const PackageInputEditor = forwardRef<PackageInputEditorHandle, PackageIn
   const lineGutterRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const importSequence = useRef(0);
+  // P2-3: 行号槽用 useMemo 缓存，避免每次渲染都全量重算 split+map。
+  const lineNumbers = useMemo(
+    () => input.split("\n").map((_, index) => <div key={index}>{index + 1}</div>),
+    [input],
+  );
 
   useImperativeHandle(ref, () => ({ openFilePicker: () => fileInputRef.current?.click() }), []);
 
@@ -108,7 +113,9 @@ export const PackageInputEditor = forwardRef<PackageInputEditorHandle, PackageIn
       .map((match) => match.match(/["'`]([^"'`]+)["'`]/)?.[1] ?? "");
     const unique = [...new Set(names.filter(Boolean))];
     if (unique.length > 0) {
-      onInputChange(unique.join("\n"), "clipboard");
+      const element = event.currentTarget;
+      const nextValue = input.slice(0, element.selectionStart) + unique.join("\n") + input.slice(element.selectionEnd);
+      onInputChange(nextValue, "clipboard");
       setRScriptHint(`已从 R 脚本中提取 ${unique.length} 个包名`);
       setTimeout(() => setRScriptHint(null), 5000);
     }
@@ -144,7 +151,7 @@ export const PackageInputEditor = forwardRef<PackageInputEditorHandle, PackageIn
     <>
       <div className="textarea-with-gutter">
         <div className="line-gutter" ref={lineGutterRef} aria-hidden="true">
-          {input.split("\n").map((_, index) => <div key={index}>{index + 1}</div>)}
+          {lineNumbers}
         </div>
         <textarea
           ref={textareaRef}

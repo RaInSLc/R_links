@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import {
@@ -193,7 +193,25 @@ export function useAppActions(context: AppActionContext) {
   function isMethodDisabled(candidate: Method) { return !methodSupportsInput(candidate, inputProfile); }
 
   useEffect(() => { if (inputProfile.total === 0 || methodSupportsInput(method, inputProfile)) return; setMethod(inputProfile.archiveUrls === inputProfile.total ? "remotes" : inputProfile.repositories === inputProfile.total ? "github" : "auto"); }, [inputProfile, method, setMethod]);
-  useEffect(() => { if (view !== "workspace") return; const onKeydown = (e: KeyboardEvent) => { if (!(e.ctrlKey || e.metaKey)) return; if (e.key === "Enter") { e.preventDefault(); if (searching) stopSearch(); else if (input.trim() && !inputTooLarge) handleStartSearch(); } else if (e.shiftKey && e.key.toLowerCase() === "c") { e.preventDefault(); void copyScript(); } else if (!e.shiftKey && e.key.toLowerCase() === "s") { e.preventDefault(); downloadScript(); } else if (e.shiftKey && e.key.toLowerCase() === "k") { e.preventDefault(); if (!searching && input.trim()) acceptInputValue("", "manual"); } else if (!e.shiftKey && e.key.toLowerCase() === "d") { e.preventDefault(); if (!searching && input.trim()) acceptInputValue(dedupePackageInput(input, inputRules), "manual"); } }; window.addEventListener("keydown", onKeydown); return () => window.removeEventListener("keydown", onKeydown); });
+  // P1-6: 全局 keydown 监听改为 ref 持有最新 handler，effect 仅挂载一次，
+  // 避免此前缺少依赖数组导致每次渲染都解绑/重绑监听器。
+  const keydownActionRef = useRef<(event: KeyboardEvent) => void>(() => undefined);
+  useEffect(() => {
+    keydownActionRef.current = (event: KeyboardEvent) => {
+      if (view !== "workspace") return;
+      if (!(event.ctrlKey || event.metaKey)) return;
+      if (event.key === "Enter") { event.preventDefault(); if (searching) stopSearch(); else if (input.trim() && !inputTooLarge) handleStartSearch(); }
+      else if (event.shiftKey && event.key.toLowerCase() === "c") { event.preventDefault(); void copyScript(); }
+      else if (!event.shiftKey && event.key.toLowerCase() === "s") { event.preventDefault(); downloadScript(); }
+      else if (event.shiftKey && event.key.toLowerCase() === "k") { event.preventDefault(); if (!searching && input.trim()) acceptInputValue("", "manual"); }
+      else if (!event.shiftKey && event.key.toLowerCase() === "d") { event.preventDefault(); if (!searching && input.trim()) acceptInputValue(dedupePackageInput(input, inputRules), "manual"); }
+    };
+  });
+  useEffect(() => {
+    const onKeydown = (event: KeyboardEvent) => keydownActionRef.current(event);
+    window.addEventListener("keydown", onKeydown);
+    return () => window.removeEventListener("keydown", onKeydown);
+  }, []);
   return {
     acceptInputValue,
     pasteInput,

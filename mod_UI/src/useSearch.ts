@@ -143,7 +143,8 @@ export function useSearch(setStatus: SetStatus) {
       setStatus(`检索监听初始化失败: ${formatError(error)}`);
       return;
     }
-    searchingRef.current = true;
+    // P2-8: searchingRef 已在上方置 true 且监听初始化失败路径会复位，
+    // 此处不再重复赋值。
     setSearching(true);
     updatePaused(false);
     setSearchDuration(null);
