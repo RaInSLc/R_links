@@ -47,7 +47,7 @@ pub(super) async fn search_one_multi(
             logs.push(format!("Pip Index URL 无效: {base}"));
             return not_found_result(name, requested, ecosystem, "Pip Index URL 无效");
         }
-        if !budget.try_acquire() {
+        if budget.try_acquire().is_err() {
             return not_found_result(name, requested, ecosystem, "请求预算耗尽");
         }
         let url = format!("{base}/pypi/{}/json", urlencoding::encode(name));
@@ -93,7 +93,7 @@ pub(super) async fn search_one_multi(
             if cancelled.load(Ordering::SeqCst) || budget.is_exhausted() {
                 break;
             }
-            if !budget.try_acquire() {
+            if budget.try_acquire().is_err() {
                 break;
             }
             let url = format!(

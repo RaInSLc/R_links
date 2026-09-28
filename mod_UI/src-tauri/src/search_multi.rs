@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use futures_util::stream::StreamExt;
@@ -8,9 +8,8 @@ use tauri::{AppHandle, Emitter};
 use tokio::time::sleep;
 
 use crate::models::{PackageCacheEntry, SearchResponse, SearchResult, Settings};
-use crate::search::{
-    build_client, cache_entry_from_result, SearchLogBatchEvent, SearchProgressEvent,
-};
+use crate::search::{build_client, cache_entry_from_result, SearchLogBatchEvent};
+use crate::search_context::{search_stopped, RequestBudget};
 use crate::storage;
 use crate::SearchState;
 
@@ -32,6 +31,8 @@ const MAX_MULTI_HTTP_REQUESTS: usize = 200;
 /// 既浪费检索配额，也让"结果条数"在两个层面出现不一致的语义。
 const MAX_MULTI_RESULTS: usize = crate::models::MAX_PACKAGE_LINES * 16;
 const MAX_MULTI_LOGS: usize = 1_000;
+/// 进度事件批量发射口径：与主管线（`search_context::emit_result_batch`）一致。
+const MULTI_EMIT_BATCH_SIZE: usize = 32;
 const MULTI_STOP_POLL: Duration = Duration::from_millis(100);
 
 #[derive(Debug, Deserialize)]
@@ -52,37 +53,8 @@ struct CondaResponse {
     versions: Option<Vec<String>>,
 }
 
-struct RequestBudget {
-    remaining: AtomicUsize,
-}
-
-impl RequestBudget {
-    fn new(limit: usize) -> Self {
-        Self {
-            remaining: AtomicUsize::new(limit),
-        }
-    }
-
-    fn try_acquire(&self) -> bool {
-        loop {
-            let current = self.remaining.load(Ordering::SeqCst);
-            if current == 0 {
-                return false;
-            }
-            if self
-                .remaining
-                .compare_exchange(current, current - 1, Ordering::SeqCst, Ordering::SeqCst)
-                .is_ok()
-            {
-                return true;
-            }
-        }
-    }
-
-    fn is_exhausted(&self) -> bool {
-        self.remaining.load(Ordering::SeqCst) == 0
-    }
-}
+// `RequestBudget` 统一引用权威实现 `crate::search_context::RequestBudget`
+// （含 exhausted 标志），删除了此前本地复制的无 exhausted 简化版，避免语义漂移。
 
 fn append_log(logs: &mut Vec<String>, message: &str) -> Option<String> {
     if logs.len() >= MAX_MULTI_LOGS {
@@ -109,18 +81,8 @@ fn emit_log(app: &AppHandle, run_id: u64, logs: &mut Vec<String>, message: &str)
     }
 }
 
-fn emit_progress(app: &AppHandle, run_id: u64, result: &SearchResult) {
-    let _ = app.emit(
-        "search-progress",
-        SearchProgressEvent {
-            run_id,
-            result: result.clone(),
-        },
-    );
-}
-
 fn is_stopped(cancelled: &AtomicBool, budget: &RequestBudget) -> bool {
-    cancelled.load(Ordering::SeqCst) || budget.is_exhausted()
+    search_stopped(cancelled, budget)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -339,6 +301,9 @@ pub async fn search(
             })
             .buffer_unordered(concurrency);
 
+        // P2-9: 进度事件与主管线对齐，按 32 条/批发射，避免 pip/conda 批量
+        // 检索时逐条发事件造成事件量放大。
+        let mut pending_emit: Vec<SearchResult> = Vec::new();
         while let Some((result, task_logs)) = tokio::select! {
             result = futures.next() => result,
             _ = tokio::time::sleep_until(tokio::time::Instant::from_std(deadline)) => None,
@@ -376,10 +341,16 @@ pub async fn search(
                 );
                 break;
             }
-            emit_progress(app, run_id, &result);
-            results.push(result);
+            results.push(result.clone());
+            pending_emit.push(result);
+            if pending_emit.len() >= MULTI_EMIT_BATCH_SIZE {
+                crate::search::emit_result_batch(app, run_id, &pending_emit);
+                pending_emit.clear();
+            }
             tokio::task::yield_now().await;
         }
+        // 循环退出（完成/取消/超时/结果上限）后 flush 余量，避免丢失进度事件。
+        crate::search::emit_result_batch(app, run_id, &pending_emit);
 
         processed += batch_size;
     }

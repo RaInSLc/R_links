@@ -21,7 +21,7 @@ async fn 已取消的检索不会发送请求() {
     )
     .await;
     assert!(!result.found);
-    assert_eq!(budget.remaining.load(Ordering::SeqCst), 3);
+    assert_eq!(budget.remaining_for_test(), 3);
 }
 
 #[test]
@@ -82,11 +82,12 @@ fn empty_conda_metadata_is_not_a_hit() {
 
 #[test]
 fn request_budget_tracks_remaining() {
+    // 统一引用 search_context::RequestBudget 后，try_acquire 返回 Result 语义。
     let budget = RequestBudget::new(3);
-    assert!(budget.try_acquire());
-    assert!(budget.try_acquire());
-    assert!(budget.try_acquire());
-    assert!(!budget.try_acquire());
+    assert!(budget.try_acquire().is_ok());
+    assert!(budget.try_acquire().is_ok());
+    assert!(budget.try_acquire().is_ok());
+    assert!(budget.try_acquire().is_err());
     assert!(budget.is_exhausted());
 }
 
