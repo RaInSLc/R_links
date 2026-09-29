@@ -122,6 +122,88 @@ describe('useHistory Hook', () => {
     expect(setStatus).toHaveBeenCalledWith('历史记录已删除');
   });
 
+  it('应批量删除多条历史记录且仅落盘一次', async () => {
+    const mockHistory = [
+      {
+        id: '1',
+        command: 'install.packages("ggplot2")',
+        packageName: 'ggplot2',
+        version: '3.4.0',
+        toolName: 'devtools',
+        createdAt: '2026-06-24T12:00:00Z',
+      },
+      {
+        id: '2',
+        command: 'install.packages("dplyr")',
+        packageName: 'dplyr',
+        version: '1.1.0',
+        toolName: 'devtools',
+        createdAt: '2026-06-24T13:00:00Z',
+      },
+      {
+        id: '3',
+        command: 'install.packages("tidyr")',
+        packageName: 'tidyr',
+        version: '1.3.0',
+        toolName: 'devtools',
+        createdAt: '2026-06-24T14:00:00Z',
+      },
+    ];
+
+    const saveCalls: Array<Array<{ id: string }>> = [];
+    vi.mocked(tauriCore.invoke).mockImplementation(async (cmd, args) => {
+      if (cmd === 'load_history') return mockHistory;
+      if (cmd === 'save_history') {
+        const next = (args as any).history;
+        saveCalls.push(next);
+        return next;
+      }
+      return null;
+    });
+
+    const setStatus = vi.fn();
+    const { result } = renderHook(() => useHistory(setStatus));
+
+    // 等待初始化
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+
+    // 含不存在 id（999），不应影响其余记录
+    await act(async () => {
+      await result.current.deleteHistoryRecords(['1', '3', '999']);
+    });
+
+    // 批量删除只做一次状态过滤 + 单次落盘
+    expect(saveCalls).toHaveLength(1);
+    expect(saveCalls[0]).toHaveLength(1);
+    expect(saveCalls[0][0].id).toBe('2');
+    expect(result.current.history).toHaveLength(1);
+    // 返回实际删除计数（不存在的 id 不计入）
+    expect(setStatus).toHaveBeenCalledWith('已删除 2 条历史记录');
+  });
+
+  it('批量删除传入空数组时不应触发保存', async () => {
+    vi.mocked(tauriCore.invoke).mockImplementation(async (cmd) => {
+      if (cmd === 'load_history') return [];
+      return null;
+    });
+
+    const setStatus = vi.fn();
+    const { result } = renderHook(() => useHistory(setStatus));
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+
+    await act(async () => {
+      await result.current.deleteHistoryRecords([]);
+    });
+
+    expect(tauriCore.invoke).not.toHaveBeenCalledWith('save_history', expect.anything());
+    expect(setStatus).not.toHaveBeenCalled();
+  });
+
   it('应导入 JSON 历史记录并跳过重复项', async () => {
     const current = [{
       id: '1', command: 'install.packages("ggplot2")', packageName: 'ggplot2',
