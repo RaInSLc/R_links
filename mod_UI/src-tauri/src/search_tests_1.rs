@@ -329,4 +329,75 @@ mod tests {
         assert!(!result.message.contains('\n'));
         assert!(result.message.len() <= MAX_RESULT_MESSAGE_CHARS);
     }
+
+    #[test]
+    fn github_probe_branches_degrade_on_low_budget() {
+        // P1-1：余量达到阈值时使用完整分支列表
+        assert_eq!(
+            github_probe_branches(GITHUB_STAGE_RESERVE_THRESHOLD),
+            GITHUB_FULL_PROBE_BRANCHES
+        );
+        assert_eq!(
+            github_probe_branches(usize::MAX),
+            GITHUB_FULL_PROBE_BRANCHES
+        );
+        // 余量低于阈值时降级为仅 HEAD
+        assert_eq!(
+            github_probe_branches(GITHUB_STAGE_RESERVE_THRESHOLD - 1),
+            GITHUB_DEGRADED_PROBE_BRANCHES
+        );
+        assert_eq!(github_probe_branches(0), GITHUB_DEGRADED_PROBE_BRANCHES);
+    }
+
+    #[test]
+    fn github_stage_limit_keeps_headroom_for_other_packages() {
+        // 阶段上限必须显著小于全局预算，保证多包搜索时后续包仍有请求余量；
+        // 且不得小于完整分支列表长度（否则首个仓库都无法完成探测）。
+        assert!(GITHUB_DESCRIPTION_STAGE_LIMIT < MAX_SEARCH_HTTP_REQUESTS / 4);
+        assert!(GITHUB_DESCRIPTION_STAGE_LIMIT >= GITHUB_FULL_PROBE_BRANCHES.len());
+    }
+
+    #[test]
+    fn request_budget_remaining_tracks_acquisition() {
+        let budget = RequestBudget::new(3);
+        assert_eq!(budget.remaining(), 3);
+        assert!(budget.try_acquire().is_ok());
+        assert_eq!(budget.remaining(), 2);
+        assert!(budget.try_acquire().is_ok());
+        assert!(budget.try_acquire().is_ok());
+        assert_eq!(budget.remaining(), 0);
+        assert!(budget.try_acquire().is_err());
+        assert_eq!(budget.remaining(), 0);
+        assert!(budget.is_exhausted());
+    }
+
+    #[test]
+    fn retryable_error_detection_covers_chinese_and_english() {
+        // P2-11：中文关键词保持既有判定范围
+        for error in [
+            "CRAN 检索失败: 请求超时",
+            "GitHub 检索失败: 网络连接中断",
+            "接口已限流",
+        ] {
+            assert!(is_retryable_error(error), "应判定为可重试: {error}");
+        }
+        // 英文底层网络错误此前被漏判，现在应触发重试
+        for error in [
+            "GitHub仓库验证失败: error sending request for url (https://example.com)",
+            "operation timed out",
+            "connection refused",
+            "channel closed",
+            "Error: 503 temporarily unavailable",
+        ] {
+            assert!(is_retryable_error(error), "应判定为可重试: {error}");
+        }
+        // 明确的确定性失败不应重试
+        for error in [
+            "JSON解析失败: expected value at line 1",
+            "HTTP错误: 404",
+            "GitHub 仓库格式无效，已跳过",
+        ] {
+            assert!(!is_retryable_error(error), "不应判定为可重试: {error}");
+        }
+    }
 }

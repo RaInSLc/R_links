@@ -241,7 +241,7 @@ mod tests {
         assert!(budget.try_acquire().is_ok());
         assert!(budget.try_acquire().is_err());
         assert!(budget.is_exhausted());
-        assert_eq!(budget.remaining_for_test(), 0);
+        assert_eq!(budget.remaining(), 0);
     }
 
     #[test]

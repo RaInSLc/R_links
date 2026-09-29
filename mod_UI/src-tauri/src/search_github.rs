@@ -1,5 +1,27 @@
 use super::*;
 
+/// GitHub DESCRIPTION 探测的完整分支列表（按命中概率排序）。
+pub(crate) const GITHUB_FULL_PROBE_BRANCHES: &[&str] = &["HEAD", "master", "main", "devel"];
+/// 全局预算余量不足时的降级分支列表：仅探测 HEAD。
+pub(crate) const GITHUB_DEGRADED_PROBE_BRANCHES: &[&str] = &["HEAD"];
+/// 单包 GitHub DESCRIPTION 探测的请求上限。候选仓库较多时，
+/// 探测会放大为“仓库数 × 分支数”的请求风暴，此上限保证单个包
+/// 不会挤占全局预算（MAX_SEARCH_HTTP_REQUESTS）影响后续包的检索。
+pub(crate) const GITHUB_DESCRIPTION_STAGE_LIMIT: usize = 20;
+/// 全局预算余量低于该阈值时，本包探测降级为仅 HEAD 分支，
+/// 为后续包保留足够的请求余量。
+pub(crate) const GITHUB_STAGE_RESERVE_THRESHOLD: usize = 40;
+
+/// 根据全局预算余量选择本包 DESCRIPTION 探测的分支集合。
+/// 余量充足时尝试全部常见分支；余量不足时降级为仅 HEAD。
+pub(crate) fn github_probe_branches(budget_remaining: usize) -> &'static [&'static str] {
+    if budget_remaining >= GITHUB_STAGE_RESERVE_THRESHOLD {
+        GITHUB_FULL_PROBE_BRANCHES
+    } else {
+        GITHUB_DEGRADED_PROBE_BRANCHES
+    }
+}
+
 pub(crate) async fn search_explicit_github(
     context: &mut SearchContext<'_>,
     package: &PackageInput,
@@ -113,8 +135,19 @@ pub(crate) async fn search_github(
     let body = serde_json::from_str::<GithubSearchResponse>(&text)
         .map_err(|e| format!("GitHub 响应解析失败: {e}"))?;
 
+    // P1-1：按全局预算余量决定本包探测分支集合；余量不足时降级为仅 HEAD，
+    // 并以阶段上限约束 DESCRIPTION 探测请求总量，避免单包耗尽全局预算。
+    let branches = github_probe_branches(context.budget.remaining());
+    if branches.len() < GITHUB_FULL_PROBE_BRANCHES.len() {
+        context.log("全局请求预算余量不足，本包 GitHub DESCRIPTION 探测降级为仅 HEAD 分支");
+    }
+    let mut stage_requests = 0usize;
     for full_name in bounded_github_response_repositories(body) {
         if context.is_stopped() {
+            break;
+        }
+        if stage_requests >= GITHUB_DESCRIPTION_STAGE_LIMIT {
+            context.log("本包 GitHub DESCRIPTION 探测达到阶段请求上限，剩余候选仓库已跳过");
             break;
         }
         let repo_name = full_name.rsplit('/').next().unwrap_or_default();
@@ -124,7 +157,14 @@ pub(crate) async fn search_github(
             continue;
         }
         if let Some(repository_name) = normalize_github_repository(&full_name) {
-            match github_description(context, &repository_name).await {
+            match github_description_branches(
+                context,
+                &repository_name,
+                branches,
+                &mut stage_requests,
+            )
+            .await
+            {
                 Ok(Some(description)) => {
                     if !github_package_name_matches_request(
                         &description.package_name,
@@ -179,8 +219,27 @@ pub(crate) async fn github_description(
     context: &mut SearchContext<'_>,
     repository: &str,
 ) -> Result<Option<GithubDescription>, String> {
+    let mut requests_used = 0usize;
+    github_description_branches(
+        context,
+        repository,
+        GITHUB_FULL_PROBE_BRANCHES,
+        &mut requests_used,
+    )
+    .await
+}
+
+/// 按给定分支顺序探测 GitHub 仓库 DESCRIPTION。
+/// `requests_used` 累计本轮实际消耗的请求数（每次成功获取预算后 +1），
+/// 由调用方用于单包阶段预算核算；即便最终返回 Err，已消耗的请求同样计入。
+pub(crate) async fn github_description_branches(
+    context: &mut SearchContext<'_>,
+    repository: &str,
+    branches: &[&str],
+    requests_used: &mut usize,
+) -> Result<Option<GithubDescription>, String> {
     let mut last_error = None;
-    for branch in ["HEAD", "master", "main", "devel"] {
+    for branch in branches {
         if context.is_stopped() {
             return Ok(None);
         }
@@ -205,6 +264,7 @@ pub(crate) async fn github_description(
         if !context.acquire_request_budget() {
             return Ok(None);
         }
+        *requests_used += 1;
         match send_request(context, request).await {
             Ok(response) => {
                 if response.status() == StatusCode::NOT_FOUND {

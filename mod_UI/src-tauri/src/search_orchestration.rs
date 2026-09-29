@@ -5,7 +5,9 @@ use super::{append_search_log, log};
 mod search_package_pipeline;
 
 #[allow(unused_imports)]
-pub(crate) use search_package_pipeline::{has_found_result_for_package, search_one_package};
+pub(crate) use search_package_pipeline::{
+    has_found_result_for_package, is_retryable_error, search_one_package,
+};
 
 pub async fn search_packages(
     app: &AppHandle,

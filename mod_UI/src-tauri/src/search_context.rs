@@ -134,8 +134,9 @@ impl RequestBudget {
         self.exhausted.load(Ordering::SeqCst)
     }
 
-    #[cfg(test)]
-    pub(crate) fn remaining_for_test(&self) -> usize {
+    /// 当前剩余可用请求数。用于阶段级预算决策
+    /// （如 GitHub DESCRIPTION 探测在余量不足时降级）。
+    pub(crate) fn remaining(&self) -> usize {
         self.remaining.load(Ordering::SeqCst)
     }
 }

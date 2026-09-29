@@ -148,12 +148,7 @@ pub(crate) async fn search_one_package(
             break;
         }
         if attempts < AUTO_RETRY_LIMIT
-            && errors.iter().any(|error| {
-                error.contains("超时")
-                    || error.contains("限流")
-                    || error.contains("网络")
-                    || error.contains("请求")
-            })
+            && errors.iter().any(|error| is_retryable_error(error))
             && !context.should_stop()
         {
             attempts += 1;
@@ -207,4 +202,24 @@ pub(crate) fn has_found_result_for_package(results: &[SearchResult], package_nam
                     .as_deref()
                     .is_some_and(|repository| result.package.eq_ignore_ascii_case(repository)))
     })
+}
+
+/// 判断错误是否属于可自动重试的瞬态故障（网络抖动/超时/限流）。
+///
+/// P2-11：此前仅匹配中文关键词，而 `send_request` 透传的 reqwest/hyper
+/// 底层错误为英文（如 "error sending request"、"connection refused"），
+/// 导致真实网络故障几乎不触发重试。现同时覆盖中英文关键词；
+/// 预算耗尽、用户取消与总超时仍由 `should_stop()` 把关，不会重试。
+pub(crate) fn is_retryable_error(error: &str) -> bool {
+    const RETRYABLE_KEYWORDS: &[&str] = &[
+        // 中文错误消息关键词（保持既有判定范围）
+        "超时", "限流", "网络", "请求",
+        // reqwest / hyper 底层英文错误关键词
+        "error sending request", "timed out", "timeout", "connection",
+        "channel closed", "temporarily unavailable", "temporary failure",
+    ];
+    let lowered = error.to_lowercase();
+    RETRYABLE_KEYWORDS
+        .iter()
+        .any(|keyword| lowered.contains(keyword))
 }

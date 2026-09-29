@@ -21,7 +21,7 @@ async fn 已取消的检索不会发送请求() {
     )
     .await;
     assert!(!result.found);
-    assert_eq!(budget.remaining_for_test(), 3);
+    assert_eq!(budget.remaining(), 3);
 }
 
 #[test]
