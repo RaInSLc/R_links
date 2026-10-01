@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import "@testing-library/jest-dom";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { buildHistoryExport, HistoryView } from "./HistoryView";
+import { buildHistoryExport, HistoryView, selectHistoryExport } from "./HistoryView";
 
 // Mock @tauri-apps/plugin-clipboard-manager
 vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({
@@ -162,5 +162,37 @@ describe("HistoryView", () => {
     };
 
     expect(buildHistoryExport([record])).toEqual([record]);
+  });
+
+  it("exports only selected records when a selection exists", () => {
+    expect(selectHistoryExport(mockHistory, new Set(["2"]))).toEqual([mockHistory[1]]);
+    expect(selectHistoryExport(mockHistory, new Set())).toEqual(mockHistory);
+  });
+
+  it("keeps selected records exportable when they are outside the current filter", () => {
+    const filtered = [mockHistory[0]];
+    const source = new Set(["2"]).size > 0 ? mockHistory : filtered;
+
+    expect(selectHistoryExport(source, new Set(["2"]))).toEqual([mockHistory[1]]);
+  });
+
+  it("clears selections for records removed from history", () => {
+    const props = {
+      historySearch: "",
+      onHistorySearchChange: () => {},
+      onApplyRecord: () => {},
+      onCopyRecord: () => {},
+      onDeleteRecord: () => {},
+      onDeleteRecords: () => {},
+      onClearAll: () => {},
+      onImportFile: () => {},
+    };
+    const { rerender } = render(<HistoryView {...props} history={mockHistory} />);
+    fireEvent.click(screen.getAllByRole("checkbox")[1]);
+    expect(screen.getByText("导出选中(1)")).toBeInTheDocument();
+
+    rerender(<HistoryView {...props} history={[mockHistory[1]]} />);
+
+    expect(screen.getByText("导出JSON")).toBeInTheDocument();
   });
 });

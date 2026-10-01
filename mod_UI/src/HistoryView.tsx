@@ -34,6 +34,17 @@ export function buildHistoryExport(records: HistoryRecord[]): HistoryRecord[] {
   }));
 }
 
+export function selectHistoryExport(
+  records: HistoryRecord[],
+  selectedIds: ReadonlySet<string>,
+): HistoryRecord[] {
+  return buildHistoryExport(
+    selectedIds.size > 0
+      ? records.filter((record) => selectedIds.has(record.id))
+      : records,
+  );
+}
+
 export function HistoryView({
   history = [], historySearch = "", onHistorySearchChange = () => {},
   onApplyRecord, onCopyRecord, onDeleteRecord, onDeleteRecords, onClearAll, onImportFile,
@@ -78,6 +89,13 @@ export function HistoryView({
   ), [filtered, sortBy]);
 
   useEffect(() => { setHistNavIndex(-1); }, [filtered]);
+  useEffect(() => {
+    const validIds = new Set(history.map((record) => record.id));
+    setSelectedIds((current) => {
+      const next = new Set([...current].filter((id) => validIds.has(id)));
+      return next.size === current.size ? current : next;
+    });
+  }, [history]);
 
   const onHistKeydown = useCallback((e: KeyboardEvent) => {
     const tag = (e.target as HTMLElement)?.tagName;
@@ -209,7 +227,10 @@ export function HistoryView({
                 className="button ghost"
                 style={{ padding: "4px 10px", fontSize: "11px", height: "30px", minHeight: "auto", whiteSpace: "nowrap" }}
                 onClick={() => {
-                  const exportData = buildHistoryExport(sorted);
+                  const exportData = selectHistoryExport(
+                    selectedIds.size > 0 ? history : sorted,
+                    selectedIds,
+                  );
                   const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: "application/json" });
                   const url = URL.createObjectURL(blob);
                   const a = document.createElement("a");
@@ -219,7 +240,7 @@ export function HistoryView({
                   URL.revokeObjectURL(url);
                 }}
               >
-                导出JSON
+                {selectedIds.size > 0 ? `导出选中(${selectedIds.size})` : "导出JSON"}
               </button>
               <button
                 type="button"
