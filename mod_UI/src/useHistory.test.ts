@@ -244,4 +244,30 @@ describe('useHistory Hook', () => {
     expect(tauriCore.invoke).not.toHaveBeenCalledWith('save_history', expect.anything());
     expect(setStatus).toHaveBeenCalledWith('历史导入失败: 未找到有效命令记录');
   });
+
+  it('应为 ID 冲突但内容不同的导入记录生成新 ID', async () => {
+    const current = [{
+      id: 'same-id', command: 'install.packages("ggplot2")', packageName: 'ggplot2',
+      version: '', toolName: 'base R', createdAt: '1000',
+    }];
+    vi.mocked(tauriCore.invoke).mockImplementation(async (cmd, args) => {
+      if (cmd === 'load_history') return current;
+      if (cmd === 'save_history') return (args as any).history;
+      return null;
+    });
+    const setStatus = vi.fn();
+    const { result } = renderHook(() => useHistory(setStatus));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
+    const file = new File([JSON.stringify([{
+      id: 'same-id', command: 'install.packages("dplyr")', packageName: 'dplyr',
+      version: '', toolName: 'base R', createdAt: '2000',
+    }])], 'history.json', { type: 'application/json' });
+
+    await act(async () => { await result.current.importHistoryFile(file); });
+
+    expect(result.current.history).toHaveLength(2);
+    expect(result.current.history[0].id).toMatch(/^import-/);
+    expect(result.current.history[0].id).not.toBe('same-id');
+    expect(setStatus).toHaveBeenCalledWith('已导入 1 条历史记录');
+  });
 });

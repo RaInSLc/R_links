@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import "@testing-library/jest-dom";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { HistoryView } from "./HistoryView";
+import { buildHistoryExport, HistoryView } from "./HistoryView";
 
 // Mock @tauri-apps/plugin-clipboard-manager
 vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({
@@ -147,5 +147,20 @@ describe("HistoryView", () => {
     fireEvent.change(input, { target: { files: [file] } });
 
     expect(handleImport).toHaveBeenCalledWith(file);
+  });
+
+  it("exports all fields required to restore a history task", () => {
+    const record = {
+      ...mockHistory[0],
+      input: "dplyr\ntidyr",
+      method: "github" as const,
+      conditional: false,
+      installDependencies: true,
+      showRemoteVersion: false,
+      verifyInstall: true,
+      cranMirror: "https://cloud.r-project.org",
+    };
+
+    expect(buildHistoryExport([record])).toEqual([record]);
   });
 });

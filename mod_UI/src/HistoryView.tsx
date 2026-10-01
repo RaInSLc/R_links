@@ -16,6 +16,24 @@ interface HistoryViewProps {
   onImportFile: (file: File) => void;
 }
 
+export function buildHistoryExport(records: HistoryRecord[]): HistoryRecord[] {
+  return records.map((record) => ({
+    id: record.id,
+    command: record.command,
+    packageName: record.packageName,
+    version: record.version,
+    toolName: record.toolName,
+    createdAt: record.createdAt,
+    input: record.input,
+    method: record.method,
+    conditional: record.conditional,
+    installDependencies: record.installDependencies,
+    showRemoteVersion: record.showRemoteVersion,
+    verifyInstall: record.verifyInstall,
+    cranMirror: record.cranMirror,
+  }));
+}
+
 export function HistoryView({
   history = [], historySearch = "", onHistorySearchChange = () => {},
   onApplyRecord, onCopyRecord, onDeleteRecord, onDeleteRecords, onClearAll, onImportFile,
@@ -191,12 +209,7 @@ export function HistoryView({
                 className="button ghost"
                 style={{ padding: "4px 10px", fontSize: "11px", height: "30px", minHeight: "auto", whiteSpace: "nowrap" }}
                 onClick={() => {
-                  const exportData = sorted.map((r) => ({
-                    packageName: r.packageName || "",
-                    toolName: r.toolName || "",
-                    command: r.command || "",
-                    createdAt: r.createdAt || "",
-                  }));
+                  const exportData = buildHistoryExport(sorted);
                   const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: "application/json" });
                   const url = URL.createObjectURL(blob);
                   const a = document.createElement("a");

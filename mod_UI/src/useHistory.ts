@@ -12,7 +12,24 @@ type SetStatus = (s: string) => void;
 const MAX_HISTORY_IMPORT_BYTES = 5 * 1024 * 1024;
 
 function historyRecordKey(record: HistoryRecord) {
-  return record.id || [record.command, record.packageName, record.createdAt].join("\u0000");
+  return JSON.stringify([
+    record.command, record.input, record.method, record.conditional,
+    record.installDependencies, record.showRemoteVersion,
+    record.verifyInstall, record.cranMirror,
+  ]);
+}
+
+function importRecordId(record: HistoryRecord, knownIds: Set<string>, index: number) {
+  const valid = /^[A-Za-z0-9_-]{1,64}$/.test(record.id);
+  if (valid && !knownIds.has(record.id)) return record.id;
+  const prefix = `import-${Date.now().toString(36)}-${index.toString(36)}`;
+  let candidate = prefix;
+  let suffix = 1;
+  while (knownIds.has(candidate)) {
+    candidate = `${prefix}-${suffix}`;
+    suffix += 1;
+  }
+  return candidate;
 }
 
 function readHistoryFile(file: File): Promise<string> {
@@ -166,12 +183,15 @@ export function useHistory(setStatus: SetStatus) {
       }
       let addedCount = 0;
       await enqueueHistorySave((current) => {
-        const known = new Set(current.map(historyRecordKey));
-        const added = imported.filter((record) => {
+        const knownRecords = new Set(current.map(historyRecordKey));
+        const knownIds = new Set(current.map((record) => record.id).filter(Boolean));
+        const added = imported.flatMap((record, index) => {
           const key = historyRecordKey(record);
-          if (known.has(key)) return false;
-          known.add(key);
-          return true;
+          if (knownRecords.has(key)) return [];
+          knownRecords.add(key);
+          const id = importRecordId(record, knownIds, index);
+          knownIds.add(id);
+          return [{ ...record, id }];
         });
         addedCount = added.length;
         return [...added, ...current];
