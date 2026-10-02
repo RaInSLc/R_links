@@ -299,4 +299,71 @@ describe("HistoryView", () => {
 
     expect((screen.getByLabelText("全选当前结果") as HTMLInputElement).indeterminate).toBe(true);
   });
+
+  it("clears all selections from the explicit cancel button", () => {
+    render(
+      <HistoryView
+        history={mockHistory}
+        historySearch=""
+        onHistorySearchChange={() => {}}
+        onApplyRecord={() => {}}
+        onCopyRecord={() => {}}
+        onDeleteRecord={() => {}}
+        onDeleteRecords={() => {}}
+        onClearAll={() => {}}
+        onImportFile={() => {}}
+        onStatusChange={() => {}}
+      />
+    );
+    fireEvent.click(screen.getAllByRole("checkbox")[1]);
+
+    fireEvent.click(screen.getByText("取消选择(1)"));
+
+    expect(screen.queryByText("复制选中(1)")).not.toBeInTheDocument();
+    expect(screen.getByText("复制全部")).toBeInTheDocument();
+  });
+
+  it("clears selections with Escape outside input fields", () => {
+    render(
+      <HistoryView
+        history={mockHistory}
+        historySearch=""
+        onHistorySearchChange={() => {}}
+        onApplyRecord={() => {}}
+        onCopyRecord={() => {}}
+        onDeleteRecord={() => {}}
+        onDeleteRecords={() => {}}
+        onClearAll={() => {}}
+        onImportFile={() => {}}
+        onStatusChange={() => {}}
+      />
+    );
+    fireEvent.click(screen.getAllByRole("checkbox")[1]);
+
+    fireEvent.keyDown(window, { key: "Escape" });
+
+    expect(screen.getByText("复制全部")).toBeInTheDocument();
+  });
+
+  it("does not clear selections when Escape is pressed in the search input", () => {
+    render(
+      <HistoryView
+        history={mockHistory}
+        historySearch=""
+        onHistorySearchChange={() => {}}
+        onApplyRecord={() => {}}
+        onCopyRecord={() => {}}
+        onDeleteRecord={() => {}}
+        onDeleteRecords={() => {}}
+        onClearAll={() => {}}
+        onImportFile={() => {}}
+        onStatusChange={() => {}}
+      />
+    );
+    fireEvent.click(screen.getAllByRole("checkbox")[1]);
+
+    fireEvent.keyDown(screen.getByPlaceholderText("搜索包名、来源或命令..."), { key: "Escape" });
+
+    expect(screen.getByText("复制选中(1)")).toBeInTheDocument();
+  });
 });

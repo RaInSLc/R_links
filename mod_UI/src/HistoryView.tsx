@@ -103,11 +103,17 @@ export function HistoryView({
   const onHistKeydown = useCallback((e: KeyboardEvent) => {
     const tag = (e.target as HTMLElement)?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA") return;
+    if (e.key === "Escape" && (selectedIds.size > 0 || histNavIndex >= 0)) {
+      e.preventDefault();
+      setSelectedIds(new Set());
+      setHistNavIndex(-1);
+      return;
+    }
     if (sorted.length === 0) return;
     if (e.key === "ArrowDown") { e.preventDefault(); setHistNavIndex((p) => Math.min(p + 1, sorted.length - 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setHistNavIndex((p) => Math.max(p - 1, 0)); }
     else if (e.key === "Enter" && histNavIndex >= 0 && sorted[histNavIndex]) { e.preventDefault(); onApplyRecord(sorted[histNavIndex]); }
-  }, [sorted, histNavIndex, onApplyRecord]);
+  }, [sorted, histNavIndex, onApplyRecord, selectedIds.size]);
 
   useEffect(() => {
     window.addEventListener("keydown", onHistKeydown);
@@ -210,14 +216,25 @@ export function HistoryView({
           {history.length > 0 && (
             <>
               {selectedIds.size > 0 && (
-                <button
-                  type="button"
-                  className="button ghost danger-text"
-                  style={{ padding: "4px 10px", fontSize: "11px", height: "30px", minHeight: "auto", whiteSpace: "nowrap" }}
-                  onClick={deleteSelected}
-                >
-                  删除选中({selectedIds.size})
-                </button>
+                <>
+                  <button
+                    type="button"
+                    className="button ghost"
+                    style={{ padding: "4px 10px", fontSize: "11px", height: "30px", minHeight: "auto", whiteSpace: "nowrap" }}
+                    onClick={() => setSelectedIds(new Set())}
+                    title="取消全部选择（Esc）"
+                  >
+                    取消选择({selectedIds.size})
+                  </button>
+                  <button
+                    type="button"
+                    className="button ghost danger-text"
+                    style={{ padding: "4px 10px", fontSize: "11px", height: "30px", minHeight: "auto", whiteSpace: "nowrap" }}
+                    onClick={deleteSelected}
+                  >
+                    删除选中({selectedIds.size})
+                  </button>
+                </>
               )}
               <button
                 type="button"
