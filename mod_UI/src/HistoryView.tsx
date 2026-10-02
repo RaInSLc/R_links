@@ -55,6 +55,7 @@ export function HistoryView({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [histNavIndex, setHistNavIndex] = useState(-1);
   const importInputRef = useRef<HTMLInputElement>(null);
+  const selectAllRef = useRef<HTMLInputElement>(null);
 
   const parseCreatedAt = (value: string) => {
     const timestamp = Number(value);
@@ -122,10 +123,22 @@ export function HistoryView({
     });
   };
 
-  const allSelected = sorted.length > 0 && sorted.every((r) => selectedIds.has(r.id));
+  const visibleSelectedCount = sorted.filter((record) => selectedIds.has(record.id)).length;
+  const allSelected = sorted.length > 0 && visibleSelectedCount === sorted.length;
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = visibleSelectedCount > 0 && !allSelected;
+    }
+  }, [allSelected, visibleSelectedCount]);
   const toggleSelectAll = () => {
-    if (allSelected) setSelectedIds(new Set());
-    else setSelectedIds(new Set(sorted.map((r) => r.id)));
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      sorted.forEach((record) => {
+        if (allSelected) next.delete(record.id);
+        else next.add(record.id);
+      });
+      return next;
+    });
   };
 
   const deleteSelected = () => {
@@ -272,11 +285,12 @@ export function HistoryView({
           <div className="history-select-all-row">
             <label className="history-checkbox-label">
               <input
+                ref={selectAllRef}
                 type="checkbox"
                 checked={allSelected}
                 onChange={toggleSelectAll}
               />
-              全选
+              全选当前结果
             </label>
           </div>
           {sorted.map((record, idx) => {

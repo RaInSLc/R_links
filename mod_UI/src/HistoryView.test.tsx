@@ -256,4 +256,47 @@ describe("HistoryView", () => {
 
     await waitFor(() => expect(onStatusChange).toHaveBeenCalledWith("复制历史命令失败，请检查剪贴板权限"));
   });
+
+  it("preserves hidden selections when toggling all filtered records", () => {
+    const props = {
+      onHistorySearchChange: () => {},
+      onApplyRecord: () => {},
+      onCopyRecord: () => {},
+      onDeleteRecord: () => {},
+      onDeleteRecords: () => {},
+      onClearAll: () => {},
+      onImportFile: () => {},
+      onStatusChange: () => {},
+    };
+    const { rerender } = render(<HistoryView {...props} history={mockHistory} historySearch="" />);
+    fireEvent.click(screen.getAllByRole("checkbox")[1]);
+    expect(screen.getByText("复制选中(1)")).toBeInTheDocument();
+
+    rerender(<HistoryView {...props} history={mockHistory} historySearch="tidyr" />);
+    fireEvent.click(screen.getByLabelText("全选当前结果"));
+    expect(screen.getByText("复制选中(2)")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText("全选当前结果"));
+    expect(screen.getByText("复制选中(1)")).toBeInTheDocument();
+  });
+
+  it("shows an indeterminate state when some visible records are selected", () => {
+    render(
+      <HistoryView
+        history={mockHistory}
+        historySearch=""
+        onHistorySearchChange={() => {}}
+        onApplyRecord={() => {}}
+        onCopyRecord={() => {}}
+        onDeleteRecord={() => {}}
+        onDeleteRecords={() => {}}
+        onClearAll={() => {}}
+        onImportFile={() => {}}
+        onStatusChange={() => {}}
+      />
+    );
+    fireEvent.click(screen.getAllByRole("checkbox")[1]);
+
+    expect((screen.getByLabelText("全选当前结果") as HTMLInputElement).indeterminate).toBe(true);
+  });
 });
