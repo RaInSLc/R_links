@@ -1,7 +1,8 @@
-import { describe, it, expect, vi } from "vitest";
+import { beforeEach, describe, it, expect, vi } from "vitest";
 import "@testing-library/jest-dom";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { buildHistoryExport, HistoryView, selectHistoryExport } from "./HistoryView";
+import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 
 // Mock @tauri-apps/plugin-clipboard-manager
 vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({
@@ -9,6 +10,10 @@ vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({
 }));
 
 describe("HistoryView", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   const mockHistory = [
     {
       id: "1",
@@ -40,6 +45,7 @@ describe("HistoryView", () => {
         onDeleteRecords={() => {}}
         onClearAll={() => {}}
         onImportFile={() => {}}
+        onStatusChange={() => {}}
       />
     );
 
@@ -59,6 +65,7 @@ describe("HistoryView", () => {
         onDeleteRecords={() => {}}
         onClearAll={() => {}}
         onImportFile={() => {}}
+        onStatusChange={() => {}}
       />
     );
 
@@ -79,6 +86,7 @@ describe("HistoryView", () => {
         onDeleteRecords={() => {}}
         onClearAll={() => {}}
         onImportFile={() => {}}
+        onStatusChange={() => {}}
       />
     );
 
@@ -101,6 +109,7 @@ describe("HistoryView", () => {
         onDeleteRecords={() => {}}
         onClearAll={handleClearAll}
         onImportFile={() => {}}
+        onStatusChange={() => {}}
       />
     );
 
@@ -120,6 +129,7 @@ describe("HistoryView", () => {
         onDeleteRecords={() => {}}
         onClearAll={() => {}}
         onImportFile={() => {}}
+        onStatusChange={() => {}}
       />
     );
 
@@ -139,6 +149,7 @@ describe("HistoryView", () => {
         onDeleteRecords={() => {}}
         onClearAll={() => {}}
         onImportFile={handleImport}
+        onStatusChange={() => {}}
       />
     );
     const file = new File(["[]"], "history.json", { type: "application/json" });
@@ -186,6 +197,7 @@ describe("HistoryView", () => {
       onDeleteRecords: () => {},
       onClearAll: () => {},
       onImportFile: () => {},
+      onStatusChange: () => {},
     };
     const { rerender } = render(<HistoryView {...props} history={mockHistory} />);
     fireEvent.click(screen.getAllByRole("checkbox")[1]);
@@ -194,5 +206,54 @@ describe("HistoryView", () => {
     rerender(<HistoryView {...props} history={[mockHistory[1]]} />);
 
     expect(screen.getByText("导出JSON")).toBeInTheDocument();
+  });
+
+  it("copies selected commands and reports success", async () => {
+    vi.mocked(writeText).mockResolvedValue(undefined);
+    const onStatusChange = vi.fn();
+    render(
+      <HistoryView
+        history={mockHistory}
+        historySearch=""
+        onHistorySearchChange={() => {}}
+        onApplyRecord={() => {}}
+        onCopyRecord={() => {}}
+        onDeleteRecord={() => {}}
+        onDeleteRecords={() => {}}
+        onClearAll={() => {}}
+        onImportFile={() => {}}
+        onStatusChange={onStatusChange}
+      />
+    );
+    fireEvent.click(screen.getAllByRole("checkbox")[2]);
+
+    fireEvent.click(screen.getByText("复制选中(1)"));
+
+    expect(writeText).toHaveBeenCalledWith("install.packages('tidyr')");
+    await waitFor(() => expect(onStatusChange).toHaveBeenCalledWith("已复制 1 条历史命令"));
+  });
+
+  it("reports clipboard failures when copying history commands", async () => {
+    vi.mocked(writeText).mockRejectedValue(new Error("denied"));
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const onStatusChange = vi.fn();
+    render(
+      <HistoryView
+        history={mockHistory}
+        historySearch="dplyr"
+        onHistorySearchChange={() => {}}
+        onApplyRecord={() => {}}
+        onCopyRecord={() => {}}
+        onDeleteRecord={() => {}}
+        onDeleteRecords={() => {}}
+        onClearAll={() => {}}
+        onImportFile={() => {}}
+        onStatusChange={onStatusChange}
+      />
+    );
+
+    fireEvent.click(screen.getByText("复制全部"));
+
+    await waitFor(() => expect(onStatusChange).toHaveBeenCalledWith("复制历史命令失败，请检查剪贴板权限"));
   });
 });

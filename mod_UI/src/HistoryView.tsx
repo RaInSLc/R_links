@@ -14,6 +14,7 @@ interface HistoryViewProps {
   onDeleteRecords: (ids: string[]) => void;
   onClearAll: () => void;
   onImportFile: (file: File) => void;
+  onStatusChange: (status: string) => void;
 }
 
 export function buildHistoryExport(records: HistoryRecord[]): HistoryRecord[] {
@@ -47,7 +48,8 @@ export function selectHistoryExport(
 
 export function HistoryView({
   history = [], historySearch = "", onHistorySearchChange = () => {},
-  onApplyRecord, onCopyRecord, onDeleteRecord, onDeleteRecords, onClearAll, onImportFile,
+  onApplyRecord, onCopyRecord, onDeleteRecord, onDeleteRecords, onClearAll,
+  onImportFile, onStatusChange,
 }: HistoryViewProps) {
   const [sortBy, setSortBy] = useState<"time" | "name">("time");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -208,19 +210,22 @@ export function HistoryView({
                 type="button"
                 className="button ghost"
                 style={{ padding: "4px 10px", fontSize: "11px", height: "30px", minHeight: "auto", whiteSpace: "nowrap" }}
-                title="复制当前筛选结果的全部命令"
+                title={selectedIds.size > 0 ? "复制选中记录的命令" : "复制当前筛选结果的全部命令"}
                 onClick={async () => {
-                  const cmds = sorted.map((r) => r.command).filter(Boolean);
+                  const source = selectedIds.size > 0 ? history : sorted;
+                  const records = selectHistoryExport(source, selectedIds);
+                  const cmds = records.map((record) => record.command).filter(Boolean);
                   if (cmds.length === 0) return;
                   try {
                     await writeText(cmds.join("\n"));
+                    onStatusChange(`已复制 ${cmds.length} 条历史命令`);
                   } catch (error) {
-                    // P2-10: 复制失败不应静默吞掉，至少留下可排查的告警日志。
                     console.warn("复制历史命令失败", error);
+                    onStatusChange("复制历史命令失败，请检查剪贴板权限");
                   }
                 }}
               >
-                复制全部
+                {selectedIds.size > 0 ? `复制选中(${selectedIds.size})` : "复制全部"}
               </button>
               <button
                 type="button"
