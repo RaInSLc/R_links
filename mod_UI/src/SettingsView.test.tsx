@@ -298,6 +298,53 @@ describe('SettingsView Component', () => {
     fireEvent.click(screen.getByText('刷新列表'));
 
     await waitFor(() => expect(screen.getByText('0 条')).toBeInTheDocument());
+    expect(props.onStatusChange).toHaveBeenCalledWith('缓存列表已刷新，共 0 条');
+  });
+
+  it('缓存刷新失败时保留已有列表并显示错误', async () => {
+    const props = createProps();
+    const { invoke } = await import('@tauri-apps/api/core');
+    const entry = { packageName: 'dplyr', source: 'cran', version: '1.1.4', repository: '', realName: 'dplyr', cachedAt: '1', verifiedCount: 1, upVotes: 0, downVotes: 0, invalidated: false };
+    vi.mocked(invoke).mockResolvedValueOnce([entry]).mockRejectedValueOnce(new Error('磁盘读取失败'));
+    render(<SettingsView {...props} />);
+    fireEvent.click(screen.getByText('缓存'));
+
+    fireEvent.click(screen.getByText('刷新列表'));
+    await waitFor(() => expect(screen.getByText('dplyr')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('刷新列表'));
+
+    await waitFor(() => expect(props.onStatusChange).toHaveBeenCalledWith('缓存列表加载失败：磁盘读取失败'));
+    expect(screen.getByText('dplyr')).toBeInTheDocument();
+    expect(screen.getByText('1 条')).toBeInTheDocument();
+  });
+
+  it('删除缓存记录后更新列表并显示成功反馈', async () => {
+    const props = createProps();
+    const { invoke } = await import('@tauri-apps/api/core');
+    const entry = { packageName: 'dplyr', source: 'cran', version: '1.1.4', repository: '', realName: 'dplyr', cachedAt: '1', verifiedCount: 1, upVotes: 0, downVotes: 0, invalidated: false };
+    vi.mocked(invoke).mockImplementation(async (command: string) => command === 'load_package_cache' ? [entry] : undefined);
+    render(<SettingsView {...props} />);
+    fireEvent.click(screen.getByText('缓存'));
+    fireEvent.click(screen.getByText('刷新列表'));
+    await waitFor(() => expect(screen.getByText('dplyr')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('删除'));
+
+    await waitFor(() => expect(props.onStatusChange).toHaveBeenCalledWith('已删除 dplyr 的缓存记录'));
+    expect(screen.queryByText('dplyr')).not.toBeInTheDocument();
+  });
+
+  it('导入共享缓存失败时显示文件名和错误', async () => {
+    const props = createProps();
+    const { invoke } = await import('@tauri-apps/api/core');
+    vi.mocked(invoke).mockRejectedValue(new Error('格式错误'));
+    const { container } = render(<SettingsView {...props} />);
+    fireEvent.click(screen.getByText('缓存'));
+    const input = container.querySelector('input[type="file"][accept=".json"]') as HTMLInputElement;
+
+    fireEvent.change(input, { target: { files: [{ name: 'cache.json', text: async () => '{}' }] } });
+
+    await waitFor(() => expect(props.onStatusChange).toHaveBeenCalledWith('缓存导入失败（cache.json）：格式错误'));
   });
 
   it('网络设置中调整搜索并发上限时应触发回调', () => {

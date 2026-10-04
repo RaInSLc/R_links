@@ -63,7 +63,20 @@ export function SettingsView(props: SettingsViewProps) {
   const testSpeed = async () => { setSpeedTesting(true); setSpeedResults([]); try { const urls = [...new Set([...mirrors.map((item) => item.value), props.settings.cranMirror].filter((url) => url.trim()))]; const results = await invoke<MirrorSpeedResult[]>("test_mirror_speed", { mirrorUrls: urls }); setSpeedResults(results.sort((a, b) => Number(b.success) - Number(a.success) || a.latencyMs - b.latencyMs)); } catch (error) { setSpeedResults([{ mirror: "", label: "测速失败", latencyMs: 0, success: false, error: String(error instanceof Error ? error.message : error) }]); } finally { setSpeedTesting(false); } };
   const testNetwork = async () => { setDiagnosticsBusy(true); setNetworkDiagnostics([]); try { setNetworkDiagnostics(await invoke<NetworkDiagnostic[]>("test_network_connection")); } catch (error) { setNetworkDiagnostics([{ target: "诊断失败", url: "", success: false, latencyMs: 0, proxy: props.settings.proxy || "未配置", error: String(error instanceof Error ? error.message : error) }]); } finally { setDiagnosticsBusy(false); } };
   const checkToolchain = async () => { setToolchainBusy(true); setToolchainChecks([]); try { setToolchainChecks(await invoke<ToolchainCheck[]>("check_system_toolchain")); } catch (error) { setToolchainChecks([{ tool: "Doctor", available: false, version: "", advice: `检测失败：${String(error)}` }]); } finally { setToolchainBusy(false); } };
-  const loadCache = async () => { setCacheBusy(true); try { setCacheEntries(await invoke<PackageCacheEntry[]>("load_package_cache")); } catch { setCacheEntries([]); } finally { setCacheBusy(false); } };
+  const loadCache = async (showSuccess = true) => {
+    setCacheBusy(true);
+    try {
+      const entries = await invoke<PackageCacheEntry[]>("load_package_cache");
+      setCacheEntries(entries);
+      if (showSuccess) props.onStatusChange(`缓存列表已刷新，共 ${entries.length} 条`);
+      return entries;
+    } catch (error) {
+      props.onStatusChange(`缓存列表加载失败：${String(error instanceof Error ? error.message : error)}`);
+      return null;
+    } finally {
+      setCacheBusy(false);
+    }
+  };
   const deleteCache = async (entry: PackageCacheEntry) => {
     setCacheBusy(true);
     try {
@@ -72,12 +85,18 @@ export function SettingsView(props: SettingsViewProps) {
         repository: entry.repository, realName: entry.realName,
       });
       setCacheEntries((current) => current.filter((item) => item !== entry));
-    } catch (error) { window.alert(`缓存删除失败：${String(error)}`); } finally { setCacheBusy(false); }
+      props.onStatusChange(`已删除 ${entry.packageName} 的缓存记录`);
+    } catch (error) { props.onStatusChange(`缓存删除失败：${String(error instanceof Error ? error.message : error)}`); } finally { setCacheBusy(false); }
   };
   const clearInvalidated = async () => {
     setCacheBusy(true);
-    try { await invoke("clear_invalidated_cache"); await loadCache(); }
-    catch (error) { window.alert(`清理失效缓存失败：${String(error)}`); } finally { setCacheBusy(false); }
+    try {
+      await invoke("clear_invalidated_cache");
+      const entries = await invoke<PackageCacheEntry[]>("load_package_cache");
+      setCacheEntries(entries);
+      props.onStatusChange(`失效缓存已清理，当前剩余 ${entries.length} 条`);
+    }
+    catch (error) { props.onStatusChange(`清理失效缓存失败：${String(error instanceof Error ? error.message : error)}`); } finally { setCacheBusy(false); }
   };
   const exportCache = async () => {
     setCacheBusy(true);
@@ -88,9 +107,10 @@ export function SettingsView(props: SettingsViewProps) {
       anchor.href = url; anchor.download = `rlinks_cache_${new Date().toISOString().slice(0, 10)}.json`;
       document.body.appendChild(anchor); anchor.click(); document.body.removeChild(anchor);
       URL.revokeObjectURL(url);
-    } catch (error) { window.alert(`缓存导出失败：${String(error)}`); } finally { setCacheBusy(false); }
+      props.onStatusChange("共享缓存已导出");
+    } catch (error) { props.onStatusChange(`缓存导出失败：${String(error instanceof Error ? error.message : error)}`); } finally { setCacheBusy(false); }
   };
-  const importCache = async (event: ChangeEvent<HTMLInputElement>) => { const file = event.target.files?.[0]; event.target.value = ""; if (!file) return; setCacheBusy(true); try { const count = await invoke<number>("import_package_cache", { content: await file.text() }); await loadCache(); window.alert(`已合并 ${count} 条缓存记录`); } catch (error) { window.alert(`缓存导入失败：${String(error)}`); } finally { setCacheBusy(false); } };
+  const importCache = async (event: ChangeEvent<HTMLInputElement>) => { const file = event.target.files?.[0]; event.target.value = ""; if (!file) return; setCacheBusy(true); try { const count = await invoke<number>("import_package_cache", { content: await file.text() }); const entries = await invoke<PackageCacheEntry[]>("load_package_cache"); setCacheEntries(entries); props.onStatusChange(`已合并 ${count} 条缓存记录，当前共 ${entries.length} 条`); } catch (error) { props.onStatusChange(`缓存导入失败（${file.name}）：${String(error instanceof Error ? error.message : error)}`); } finally { setCacheBusy(false); } };
   const body = activeMenu === "network" ? <SettingsNetworkPanel {...props} speedTesting={speedTesting} speedResults={speedResults} networkDiagnostics={networkDiagnostics} diagnosticsBusy={diagnosticsBusy} onTestSpeed={() => void testSpeed()} onTestNetwork={() => void testNetwork()} /> : activeMenu === "strategy" ? <SettingsStrategyPanel {...props} /> : activeMenu === "input" ? <InputRulesPanel {...props} /> : activeMenu === "appearance" ? <SettingsAppearancePanel {...props} /> : activeMenu === "backup" ? <SettingsBackupPanel {...props} /> : <CacheSettingsPanel settings={props.settings} cacheEntries={cacheEntries} cacheBusy={cacheBusy} toolchainBusy={toolchainBusy} toolchainChecks={toolchainChecks} onLoadCache={() => void loadCache()} onClearInvalidated={() => void clearInvalidated()} onExportCache={() => void exportCache()} onImportCache={(event) => void importCache(event)} onDeleteCacheEntry={(entry) => void deleteCache(entry)} onCheckToolchain={() => void checkToolchain()} onUseCacheChange={props.onUseCacheChange} onMaxCacheEntriesChange={props.onMaxCacheEntriesChange} onClearCache={props.onClearCache} onExportDiagnostics={props.onExportDiagnostics} />;
   return <div className="settings-shell"><aside className="settings-menu" aria-label="设置分类菜单">{menus.map((item) => <button key={item.key} type="button" className={activeMenu === item.key ? "active" : ""} aria-pressed={activeMenu === item.key} onClick={() => setActiveMenu(item.key)}><strong>{item.label}</strong><small>{item.meta}</small></button>)}</aside><div className="settings-layout">{body}</div></div>;
 }

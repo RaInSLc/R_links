@@ -41,7 +41,7 @@ const MAX_LINE_CHAR_BASELINE = {
   "src/SettingsBackupPanel.tsx": 4,
   "src/SettingsNetworkPanel.tsx": 9,
   "src/SettingsStrategyPanel.tsx": 2,
-  "src/SettingsView.tsx": 8,
+  "src/SettingsView.tsx": 7,
   "src/WorkspaceStrategyPanel.tsx": 3,
   "src/reportUtils.ts": 2,
   "src/useAppActions.ts": 8,
