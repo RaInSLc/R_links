@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import App from './App';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import * as tauriCore from '@tauri-apps/api/core';
@@ -289,6 +289,24 @@ describe('App Component Input Validation', () => {
         }),
       );
     });
+  });
+
+  it('安装策略对话框应管理焦点并在关闭后恢复触发按钮', async () => {
+    render(<App />);
+    const trigger = screen.getByText('配置策略');
+
+    fireEvent.click(trigger);
+    const dialog = await screen.findByRole('dialog', { name: '安装策略配置' });
+    const buttons = within(dialog).getAllByRole('button');
+    await waitFor(() => expect(buttons[0]).toHaveFocus());
+
+    buttons[buttons.length - 1].focus();
+    fireEvent.keyDown(buttons[buttons.length - 1], { key: 'Tab' });
+    expect(buttons[0]).toHaveFocus();
+    fireEvent.keyDown(window, { key: 'Escape' });
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '安装策略配置' })).not.toBeInTheDocument());
+    await waitFor(() => expect(trigger).toHaveFocus());
   });
 
   it('点击混合文本建议时，应当提取规范输入', async () => {

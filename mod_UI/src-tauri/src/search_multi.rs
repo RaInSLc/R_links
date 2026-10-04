@@ -8,8 +8,9 @@ use tauri::{AppHandle, Emitter};
 use tokio::time::sleep;
 
 use crate::models::{PackageCacheEntry, SearchResponse, SearchResult, Settings};
-use crate::search::{build_client, cache_entry_from_result, SearchLogBatchEvent};
-use crate::search_context::{search_stopped, RequestBudget};
+use crate::search::{
+    build_client, cache_entry_from_result, search_stopped, RequestBudget, SearchLogBatchEvent,
+};
 use crate::storage;
 use crate::SearchState;
 

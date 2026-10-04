@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## [2026-10-03 11:30:00 +08:00] - 安装策略对话框键盘可访问性
+
+### Fixed
+
+- 安装策略对话框打开后自动聚焦首个可用策略控件，键盘用户可立即操作。
+- `Tab` 和 `Shift+Tab` 焦点限制在对话框内部，不再进入遮罩后的工作台控件。
+- 通过 `Escape`、完成按钮或遮罩关闭对话框后，焦点恢复到“配置策略”触发按钮。
+- 修复多生态搜索模块引用错误的 `search_context` 路径，恢复 Rust release 编译和本地打包。
+
+### Tests
+
+- 新增真实应用层的对话框初始焦点、焦点循环、Escape 关闭和焦点恢复回归测试。
+- 前端 252 项测试、Lint、TypeScript/Vite 构建、源码规模检查和 Rust release check 通过。
+- `cargo test --locked` 仍被第三方 `schemars 0.8.22` 与 `indexmap 1.9.3` 的测试 profile 编译冲突阻断，未进入项目测试阶段。
+- 使用 `npm run package:local` 完成 0.2.12 本地打包并归档 portable EXE、NSIS 安装器和 MSI；签名私钥需要未知密码，本次产物仅用于手动安装，未生成 `.sig` 与 `latest.json`。
+
 ## [2026-10-03 10:30:00 +08:00] - 缓存管理反馈统一
 
 ### Fixed
