@@ -98,6 +98,39 @@ describe("HistoryView", () => {
     expect(handleDelete).toHaveBeenCalledWith("1");
   });
 
+  it("does not apply a record when action buttons are double-clicked", () => {
+    const onApplyRecord = vi.fn();
+    const onCopyRecord = vi.fn();
+    const onDeleteRecord = vi.fn();
+    render(
+      <HistoryView
+        history={mockHistory}
+        historySearch=""
+        onHistorySearchChange={() => {}}
+        onApplyRecord={onApplyRecord}
+        onCopyRecord={onCopyRecord}
+        onDeleteRecord={onDeleteRecord}
+        onDeleteRecords={() => {}}
+        onClearAll={() => {}}
+        onImportFile={() => {}}
+        onStatusChange={() => {}}
+      />
+    );
+
+    const copyButton = screen.getAllByText("复制")[0];
+    const deleteButton = screen.getAllByText("删除")[0];
+    fireEvent.click(copyButton);
+    fireEvent.click(copyButton);
+    fireEvent.doubleClick(copyButton);
+    fireEvent.click(deleteButton);
+    fireEvent.click(deleteButton);
+    fireEvent.doubleClick(deleteButton);
+
+    expect(onCopyRecord).toHaveBeenCalledTimes(2);
+    expect(onDeleteRecord).toHaveBeenCalledTimes(2);
+    expect(onApplyRecord).not.toHaveBeenCalled();
+  });
+
   it("calls onClearAll when clear all is clicked and confirmed", () => {
     vi.spyOn(window, "confirm").mockImplementation(() => true);
     const handleClearAll = vi.fn();

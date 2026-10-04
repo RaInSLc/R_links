@@ -341,7 +341,7 @@ export function HistoryView({
                 </div>
                 <code>{record.command}</code>
               </div>
-              <div className="history-actions">
+              <div className="history-actions" onDoubleClick={(event) => event.stopPropagation()}>
                 <button className="text-button" onClick={() => onApplyRecord(record)}>应用</button>
                 <button className="text-button" onClick={() => onCopyRecord(record)}>复制</button>
                 <button className="text-button danger-text" onClick={() => onDeleteRecord(record.id)}>删除</button>

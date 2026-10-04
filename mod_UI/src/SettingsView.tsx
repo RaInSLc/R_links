@@ -46,6 +46,7 @@ export interface SettingsViewProps {
   onReplaceInputRules: (value: InputRules) => void;
   onSaveInputRules: () => void;
   inputRulesBusy: boolean;
+  onStatusChange: (status: string) => void;
 }
 
 type MenuKey = "network" | "strategy" | "cache" | "input" | "appearance" | "backup";

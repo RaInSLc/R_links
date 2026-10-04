@@ -86,6 +86,7 @@ describe('SettingsView Component', () => {
     onReplaceInputRules: vi.fn(),
     onSaveInputRules: vi.fn(),
     inputRulesBusy: false,
+    onStatusChange: vi.fn(),
   });
 
   it('点击“保存过滤规则”按钮时，应以无参方式触发 onSaveInputRules 回调', () => {
@@ -243,6 +244,39 @@ describe('SettingsView Component', () => {
       excludeRegex: ['^library\\('],
       excludeKeywords: ['library', 'require'],
     }));
+    expect(props.onStatusChange).toHaveBeenCalledWith('配置导入成功：应用设置、字体、输入规则');
+  });
+
+  it('导入无效配置时应显示文件名和失败原因', async () => {
+    const props = createProps();
+    const { container } = render(<SettingsView {...props} />);
+    fireEvent.click(screen.getByText('配置备份'));
+    const fileInput = container.querySelector('input[type="file"][accept=".json"]') as HTMLInputElement;
+
+    fireEvent.change(fileInput, {
+      target: { files: [{ name: 'broken.json', text: async () => '{invalid' }] },
+    });
+
+    await waitFor(() => expect(props.onStatusChange).toHaveBeenCalledWith(
+      expect.stringMatching(/^配置导入失败（broken\.json）：/),
+    ));
+    expect(props.onReplaceSettings).not.toHaveBeenCalled();
+    expect(props.onReplaceInputRules).not.toHaveBeenCalled();
+  });
+
+  it('导入不含有效类别的对象时应明确拒绝', async () => {
+    const props = createProps();
+    const { container } = render(<SettingsView {...props} />);
+    fireEvent.click(screen.getByText('配置备份'));
+    const fileInput = container.querySelector('input[type="file"][accept=".json"]') as HTMLInputElement;
+
+    fireEvent.change(fileInput, {
+      target: { files: [{ name: 'empty.json', text: async () => JSON.stringify({ exportedAt: '2026-10-02' }) }] },
+    });
+
+    await waitFor(() => expect(props.onStatusChange).toHaveBeenCalledWith(
+      '配置导入失败（empty.json）：未找到可导入的有效配置',
+    ));
   });
 
   it('缓存菜单中切换包结果缓存时应触发回调且不白屏', () => {
