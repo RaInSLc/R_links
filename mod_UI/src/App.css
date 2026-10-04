@@ -2075,6 +2075,33 @@ input:focus-visible,
   min-height: calc(100vh - 150px);
 }
 
+.history-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.history-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: 1 1 520px;
+  flex-wrap: wrap;
+  min-width: 0;
+  margin: 0 16px 8px;
+}
+
+.history-search-input {
+  width: min(240px, 100%);
+  min-width: 150px;
+  flex: 1 1 180px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
 .history-list {
   display: grid;
 }
@@ -2432,6 +2459,16 @@ input:focus-visible,
   .settings-menu {
     position: static;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .history-panel-header {
+    align-items: flex-start;
+  }
+
+  .history-toolbar {
+    flex-basis: 100%;
+    justify-content: flex-start;
+    margin-top: -8px;
   }
 }
 

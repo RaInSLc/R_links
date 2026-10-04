@@ -34,7 +34,7 @@ describe("HistoryView", () => {
   ];
 
   it("renders history records correctly", () => {
-    render(
+    const { container } = render(
       <HistoryView
         history={mockHistory}
         historySearch=""
@@ -51,6 +51,9 @@ describe("HistoryView", () => {
 
     expect(screen.getByText("dplyr")).toBeInTheDocument();
     expect(screen.getByText("tidyr")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "搜索历史记录" })).toBeInTheDocument();
+    expect(container.querySelector(".history-panel-header")).toBeInTheDocument();
+    expect(container.querySelector(".history-toolbar")).toBeInTheDocument();
   });
 
   it("filters records based on search input", () => {

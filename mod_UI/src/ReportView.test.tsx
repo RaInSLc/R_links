@@ -57,6 +57,28 @@ describe("ReportView", () => {
     expect(screen.getByText("pkg100")).toBeInTheDocument();
     expect(screen.queryByText("pkg000")).not.toBeInTheDocument();
   });
+  it("全选当前页保留其他页选择并显示部分选择状态", async () => {
+    const results: SearchResult[] = Array.from({ length: 101 }, (_, index) => ({
+      package: `pkg${String(index).padStart(3, "0")}`,
+      requestedVersion: "",
+      latestVersion: "",
+      repository: "",
+      realName: `pkg${index}`,
+      source: "none",
+      found: false,
+      message: "",
+    }));
+    render(<ReportView results={results} logs={[]} dependencyGraph={null} packageCount={101} uniqueFoundCount={0} smartSuggestions={[]} searching={false} searchDuration={1} onClearLogs={vi.fn()} onStatusChange={vi.fn()} onApplySmartSuggestion={vi.fn()} onRetryMissing={vi.fn()} />);
+    fireEvent.click(screen.getByRole("checkbox", { name: "选择 pkg000" }));
+    expect((screen.getByRole("checkbox", { name: "全选当前页" }) as HTMLInputElement).indeterminate).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "下一页" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "全选当前页" }));
+    expect(screen.getByRole("button", { name: "复制选中(2)" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "上一页" }));
+    expect(screen.getByRole("checkbox", { name: "选择 pkg000" })).toBeChecked();
+  });
   const mockResults: SearchResult[] = [
     {
       package: "dplyr",

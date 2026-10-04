@@ -160,7 +160,7 @@ export function useSettings(setStatus: SetStatus) {
     field: keyof Pick<Settings, "proxy" | "githubToken" | "cranMirror" | "rLibPath">,
     value: string,
   ) {
-    const nextValue = field === "proxy" ? value : value.trim();
+    const nextValue = field === "proxy" || field === "rLibPath" ? value : value.trim();
     const label = settingsFieldLabel(field);
     const limit = field === "githubToken" ? MAX_TOKEN_CHARS : MAX_RESULT_FIELD_CHARS;
     if (settingsValueTooLargeOrUnsafe(nextValue, limit)) {
@@ -183,7 +183,10 @@ export function useSettings(setStatus: SetStatus) {
     if (!beginSettingsOperation()) return;
     const actionSeq = settingsActionSeq.current + 1;
     settingsActionSeq.current = actionSeq;
-    const settingsSnapshot = overrides ? { ...latestSettingsRef.current, ...overrides } : latestSettingsRef.current;
+    const settingsSnapshot = {
+      ...(overrides ? { ...latestSettingsRef.current, ...overrides } : latestSettingsRef.current),
+      rLibPath: (overrides?.rLibPath ?? latestSettingsRef.current.rLibPath).trim(),
+    };
     try {
       const publicSettings = sanitizePublicSettings(
         await invoke<PublicSettings>("save_settings", { settings: settingsSnapshot }),

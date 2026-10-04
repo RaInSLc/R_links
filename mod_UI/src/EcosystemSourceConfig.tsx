@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import type { Ecosystem } from "./types";
 
 interface EcosystemSourceConfigProps {
@@ -23,6 +24,15 @@ export function EcosystemSourceConfig({
   onCondaChannelsChange,
   onRBinaryMirrorChange,
 }: EcosystemSourceConfigProps) {
+  const [condaChannelsText, setCondaChannelsText] = useState(() => condaChannels.join(", "));
+  useEffect(() => {
+    setCondaChannelsText(condaChannels.join(", "));
+  }, [condaChannels]);
+  const commitCondaChannels = () => {
+    const next = condaChannelsText.split(",").map((channel) => channel.trim()).filter(Boolean);
+    onCondaChannelsChange(next);
+    setCondaChannelsText(next.join(", "));
+  };
   return (
     <>
       <div className="ecosystem-bar">
@@ -36,8 +46,9 @@ export function EcosystemSourceConfig({
       </div>
       {ecosystem === "r-binary" && (
         <div className="source-config-row">
-          <label>R 二进制镜像</label>
+          <label htmlFor="r-binary-mirror">R 二进制镜像</label>
           <input
+            id="r-binary-mirror"
             value={rBinaryMirror}
             onChange={(event) => onRBinaryMirrorChange(event.currentTarget.value)}
             placeholder="https://packagemanager.posit.co/cran/latest"
@@ -46,8 +57,9 @@ export function EcosystemSourceConfig({
       )}
       {ecosystem === "pip" && (
         <div className="source-config-row">
-          <label>Index URL</label>
+          <label htmlFor="pip-index-url">Index URL</label>
           <input
+            id="pip-index-url"
             value={pipIndex}
             onChange={(event) => onPipIndexChange(event.currentTarget.value)}
             placeholder="https://pypi.org"
@@ -56,12 +68,18 @@ export function EcosystemSourceConfig({
       )}
       {ecosystem === "conda" && (
         <div className="source-config-row">
-          <label>Channels</label>
+          <label htmlFor="conda-channels">Channels</label>
           <input
-            value={condaChannels.join(", ")}
-            onChange={(event) =>
-              onCondaChannelsChange(event.currentTarget.value.split(/\s*,\s*/).filter(Boolean))
-            }
+            id="conda-channels"
+            value={condaChannelsText}
+            onChange={(event) => setCondaChannelsText(event.currentTarget.value)}
+            onBlur={commitCondaChannels}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                event.currentTarget.blur();
+              }
+            }}
             placeholder="conda-forge, bioconda"
           />
         </div>

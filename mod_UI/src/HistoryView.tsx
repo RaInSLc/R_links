@@ -157,9 +157,9 @@ export function HistoryView({
 
   return (
     <section className="panel history-panel">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      <div className="history-panel-header">
         <PanelHeader step="历史" title="最近生成的命令" meta="最多保留 10000 条" />
-        <div style={{ display: "flex", gap: "8px", alignItems: "center", marginRight: "16px" }}>
+        <div className="history-toolbar">
           <input
             ref={importInputRef}
             type="file"
@@ -173,10 +173,11 @@ export function HistoryView({
           />
           <input
             type="text"
+            aria-label="搜索历史记录"
+            className="history-search-input"
             placeholder="搜索包名、来源或命令..."
             value={historySearch}
             onChange={(e) => onHistorySearchChange(e.target.value)}
-            style={{ padding: "4px 8px", fontSize: "12px", width: "200px" }}
           />
           {historySearch && (
             <button

@@ -129,6 +129,28 @@ describe("WorkspaceView", () => {
     expect(handleInputChange).not.toHaveBeenCalled();
   });
 
+  it("Conda Channels 逐字编辑时保留尾随分隔符并在失焦后提交", () => {
+    const onCondaChannelsChange = vi.fn();
+    render(
+      <WorkspaceView
+        {...defaultProps}
+        ecosystem="conda"
+        condaChannels={["conda-forge"]}
+        onCondaChannelsChange={onCondaChannelsChange}
+      />,
+    );
+    const input = screen.getByRole("textbox", { name: "Channels" });
+
+    fireEvent.change(input, { target: { value: "conda-forge," } });
+    expect(input).toHaveValue("conda-forge,");
+    expect(onCondaChannelsChange).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: "conda-forge, bioconda" } });
+    fireEvent.blur(input);
+
+    expect(onCondaChannelsChange).toHaveBeenCalledWith(["conda-forge", "bioconda"]);
+    expect(input).toHaveValue("conda-forge, bioconda");
+  });
+
   it("does not start search for Ctrl+Enter while composing", () => {
     const handleStartSearch = vi.fn();
     render(<WorkspaceView {...defaultProps} onStartSearch={handleStartSearch} />);

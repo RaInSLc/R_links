@@ -77,6 +77,26 @@ describe('useSettings', () => {
     });
   });
 
+  it('R 库路径编辑保留空格并在保存边界裁剪首尾空白', async () => {
+    vi.mocked(tauriCore.invoke).mockImplementation(async (cmd, args) => {
+      if (cmd === 'load_settings') return { ...defaultSettings, githubTokenConfigured: false };
+      if (cmd === 'save_settings') return { ...(args as any).settings, githubTokenConfigured: false };
+      return null;
+    });
+    const { result } = renderHook(() => useSettings(vi.fn()));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
+
+    act(() => {
+      expect(result.current.acceptSettingValue('rLibPath', ' C:\\Program Files\\R\\library ')).toBe(true);
+    });
+    expect(result.current.settings.rLibPath).toBe(' C:\\Program Files\\R\\library ');
+    await act(async () => { await result.current.persistSettings(); });
+
+    expect(tauriCore.invoke).toHaveBeenCalledWith('save_settings', {
+      settings: expect.objectContaining({ rLibPath: 'C:\\Program Files\\R\\library' }),
+    });
+  });
+
   it('清除 Token 不覆盖其他界面设置', async () => {
     const publicSettings = { proxy: '', githubTokenConfigured: false, cranMirror: 'https://cloud.r-project.org/', fullSearch: false, searchConcurrency: 8, archiveGithubMajorGap: 2, conditional: true, installDependencies: true, showRemoteVersion: true, useCache: true, maxCacheEntries: 1000, useFilter: true, resolveDependencies: false, maxDependencyDepth: 4, includeLightDependencies: true, maxDependencyNodes: 250, pinnedMethods: ['auto', 'base', 'biocManager', 'github'] };
     vi.mocked(tauriCore.invoke).mockImplementation(async (cmd) => {
