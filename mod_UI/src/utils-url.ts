@@ -17,7 +17,7 @@ const MAX_GITHUB_REPOSITORY_CHARS = 200;
 /** 与 Rust `char::is_control()` 对齐：仅 Unicode Cc 类别。 */
 const CONTROL_CHARACTER_RE = /[\p{Cc}]/u;
 
-export type UrlInputKind = "archive" | "repository" | "invalid";
+export type UrlInputKind = "archive" | "repository" | "r-forge" | "invalid";
 
 function parseUrl(value: string): URL | null {
   try {
@@ -111,6 +111,17 @@ export function isGithubRepositoryUrl(value: string): boolean {
   return isGithubRepositoryName(repository);
 }
 
+/** 仅识别 rdrr.io 上 R-Forge 包的主页，其他文档子页不作为包输入。 */
+export function isRForgePackageUrl(value: string): boolean {
+  const trimmed = value.trim();
+  if (trimmed.length > MAX_FIELD_CHARS || CONTROL_CHARACTER_RE.test(trimmed)) return false;
+  const parsed = parseUrl(trimmed);
+  if (!parsed || parsed.protocol !== "https:" || parsed.hostname !== "rdrr.io"
+    || parsed.username || parsed.password || parsed.port || hasExplicitPort(trimmed)
+    || parsed.search || parsed.hash) return false;
+  return /^\/rforge\/[A-Za-z][A-Za-z0-9._-]{0,127}\/?$/.test(parsed.pathname);
+}
+
 /** 对齐 Rust `normalize_install_archive_url`：http(s) + 主机 + 无凭据/查询/片段 + 归档扩展名。 */
 export function isInstallArchiveUrl(value: string): boolean {
   const trimmed = value.trim();
@@ -150,6 +161,9 @@ export function classifyUrlInput(value: string): UrlInputKind {
   }
   if (isGithubRepositoryUrl(trimmed)) {
     return "repository";
+  }
+  if (isRForgePackageUrl(trimmed)) {
+    return "r-forge";
   }
   if (isInstallArchiveUrl(trimmed)) {
     return "archive";

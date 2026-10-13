@@ -77,6 +77,23 @@ pub(crate) async fn search_one_package(
                 }
             }
 
+            if (source_hint == Some("r-forge")
+                || (source_hint.is_none()
+                    && (context.settings.full_search
+                        || !has_found_result_for_package(results, &loop_package.name))))
+                && !context.should_stop()
+            {
+                context.log("尝试 R-Forge 仓库检索...");
+                match search_r_forge(context, &loop_package).await {
+                    Ok(Some(result)) => results.push(result),
+                    Ok(None) => {}
+                    Err(error) => {
+                        context.log(&format!("R-Forge 检索失败: {error}"));
+                        errors.push(format!("R-Forge 检索失败: {error}"));
+                    }
+                }
+            }
+
             if (source_hint == Some("github")
                 || (source_hint.is_none()
                     && (context.settings.full_search
@@ -118,24 +135,6 @@ pub(crate) async fn search_one_package(
                     Err(error) => {
                         context.log(&format!("GitHub/R-Universe 检索失败: {error}"));
                         errors.push(format!("GitHub 检索失败: {error}"));
-                    }
-                }
-            }
-
-            if source_hint.is_none()
-                && (context.settings.full_search
-                    || !has_found_result_for_package(results, &loop_package.name))
-                && !context.should_stop()
-            {
-                context.log("尝试 R-Forge 仓库检索...");
-                match search_r_forge(context, &loop_package).await {
-                    Ok(Some(result)) => {
-                        results.push(result);
-                    }
-                    Ok(None) => {}
-                    Err(error) => {
-                        context.log(&format!("R-Forge 检索失败: {error}"));
-                        errors.push(format!("R-Forge 检索失败: {error}"));
                     }
                 }
             }

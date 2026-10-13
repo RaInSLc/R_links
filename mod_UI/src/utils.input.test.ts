@@ -114,6 +114,12 @@ describe("dedupePackageInput", () => {
 });
 
 describe("classifyInputProfile", () => {
+  it("treats rdrr R-Forge package pages as package inputs", () => {
+    const url = "https://rdrr.io/rforge/gradientForest/";
+    expect(extractCanonicalInput(url)).toBe(url);
+    expect(classifyInputProfile(url)).toEqual({ total: 1, archiveUrls: 0, repositories: 0 });
+    expect(classifyInputProfile(`${url}?download=1`)).toEqual({ total: 0, archiveUrls: 0, repositories: 0 });
+  });
   it("classifies HTTP archive URLs as URL inputs", () => {
     expect(classifyInputProfile(
       "http://192.168.5.250:8011/pkg_1.0.tar.gz\ndplyr",

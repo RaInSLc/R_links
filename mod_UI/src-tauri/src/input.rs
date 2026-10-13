@@ -260,6 +260,14 @@ pub fn parse_input_line(line: &str) -> Option<PackageInput> {
     }
 
     if starts_with_http_scheme(raw) {
+        if let Some(name) = r_forge_package_from_url(raw) {
+            return Some(PackageInput {
+                raw: raw.to_string(),
+                name,
+                version: String::new(),
+                source_hint: Some("r-forge".to_string()),
+            });
+        }
         if let Some(repository) = normalize_github_repository(raw) {
             return Some(PackageInput {
                 raw: raw.to_string(),
@@ -337,7 +345,7 @@ pub fn parse_input_line(line: &str) -> Option<PackageInput> {
     }
 
     let hint_re = SOURCE_HINT_RE.get_or_init(|| {
-        Regex::new(r"(?i)\b(cran|bioconductor|bioc|github)\b").expect("源提示正则必须有效")
+        Regex::new(r"(?i)\b(cran|bioconductor|bioc|github|r-forge)\b").expect("源提示正则必须有效")
     });
     let source_hint = hint_re
         .captures(remaining)

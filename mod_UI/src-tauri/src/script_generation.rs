@@ -103,7 +103,8 @@ pub(crate) fn generate_script_inner(
     for package in packages {
         let mut is_cran_archive = false;
         let is_archive_url = starts_with_http_scheme(&package.raw)
-            && normalize_github_repository(&package.raw).is_none();
+            && normalize_github_repository(&package.raw).is_none()
+            && package.source_hint.as_deref() != Some("r-forge");
         let is_local_archive = package.source_hint.as_deref() == Some("local");
         if is_archive_url && !matches!(requested_method, "auto" | "devtools" | "remotes") {
             return Err(format!(

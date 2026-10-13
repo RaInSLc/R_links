@@ -46,8 +46,8 @@ pub(crate) fn choose_best_result<'a>(
             "biocGit" => 0,
             "cran" => 1,
             "bioc" => 2,
-            "github" => 3,
-            "r-forge" => 4,
+            "r-forge" => 3,
+            "github" => 4,
             _ => 5,
         };
         (

@@ -8,6 +8,60 @@ mod tests {
     };
 
     #[test]
+    fn parses_rdrr_r_forge_page_without_accepting_other_web_pages() {
+        let url = "https://rdrr.io/rforge/gradientForest/";
+        let package = parse_inputs(url).unwrap().remove(0);
+        assert_eq!(package.name, "gradientForest");
+        assert_eq!(package.source_hint.as_deref(), Some("r-forge"));
+        assert_eq!(
+            parse_inputs("gradientForest r-forge").unwrap()[0]
+                .source_hint
+                .as_deref(),
+            Some("r-forge")
+        );
+        for invalid in [
+            "http://rdrr.io/rforge/gradientForest/",
+            "https://rdrr.io/rforge/gradientForest/man/",
+            "https://rdrr.io/rforge/gradientForest/?download=1",
+            "https://other.example/rforge/gradientForest/",
+            "https://rdrr.io:443/rforge/gradientForest/",
+        ] {
+            assert!(parse_inputs(invalid).is_err(), "{invalid}");
+        }
+    }
+
+    #[test]
+    fn rdrr_page_generates_r_forge_install_not_archive_or_github() {
+        let url = "https://rdrr.io/rforge/gradientForest/";
+        let package = parse_input_line(url).unwrap();
+        let r_forge = SearchResult {
+            package: package.name.clone(),
+            requested_version: String::new(),
+            latest_version: "0.1-37".into(),
+            repository: "http://R-Forge.R-project.org".into(),
+            real_name: package.name.clone(),
+            source: "r-forge".into(),
+            found: true,
+            message: String::new(),
+            status: "found".into(),
+            stage: "final".into(),
+        };
+        let script = generate_script(
+            url,
+            &GenerateOptions {
+                method: "auto".into(),
+                ..Default::default()
+            },
+            &[r_forge],
+        )
+        .unwrap();
+        assert!(script.contains("install.packages(\"gradientForest\""));
+        assert!(script.contains("R-Forge.R-project.org"));
+        assert!(!script.contains("install_github"));
+        assert!(!script.contains("install_url"));
+    }
+
+    #[test]
     fn custom_r_library_path_is_used_by_generated_script() {
         let script = generate_script(
             "dplyr",

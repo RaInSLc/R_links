@@ -253,13 +253,12 @@ export function classifyInputProfile(value: string, rules: InputRules = defaultI
     if (!trimmed || isCommentLine(trimmed, context.commentChars)) continue;
     if (isExcludedLine(trimmed, context)) continue;
     if (URL_RE.test(trimmed)) {
-      // 与后端 parse_inputs_filtered 对齐：GitHub 仓库归入 repositories，
-      // 归档 URL 归入 archiveUrls，其余 http(s) 行非法且不计入 total。
+      // R-Forge 页面归入普通包来源，避免误标成 GitHub 或安装归档。
       const kind = classifyUrlInput(trimmed);
       if (kind === "invalid") continue;
       profile.total++;
       if (kind === "archive") profile.archiveUrls++;
-      else profile.repositories++;
+      else if (kind === "repository") profile.repositories++;
     } else {
       for (const segment of splitLine(trimmed, rules, context)) {
         profile.total++;

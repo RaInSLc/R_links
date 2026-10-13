@@ -51,6 +51,33 @@ pub(crate) fn normalize_install_archive_url(value: &str) -> Result<String, Strin
     Ok(normalized)
 }
 
+/// 仅接受 rdrr.io 的 R-Forge 包主页，不把任意网页 URL 当作包输入。
+pub(crate) fn r_forge_package_from_url(value: &str) -> Option<String> {
+    let trimmed = value.trim();
+    if trimmed.len() > MAX_FIELD_CHARS || trimmed.chars().any(char::is_control) {
+        return None;
+    }
+    let parsed = Url::parse(trimmed).ok()?;
+    if parsed.scheme() != "https"
+        || parsed.host_str() != Some("rdrr.io")
+        || !parsed.username().is_empty()
+        || parsed.password().is_some()
+        || parsed.port().is_some()
+        || url_has_explicit_port(trimmed)
+        || parsed.query().is_some()
+        || parsed.fragment().is_some()
+    {
+        return None;
+    }
+    let segments = parsed.path_segments()?.collect::<Vec<_>>();
+    match segments.as_slice() {
+        ["rforge", package] | ["rforge", package, ""] if is_valid_package_name(package) => {
+            Some((*package).to_string())
+        }
+        _ => None,
+    }
+}
+
 pub(crate) fn normalize_local_archive_path(value: &str) -> Result<String, String> {
     let trimmed = value.trim();
     if trimmed.is_empty()

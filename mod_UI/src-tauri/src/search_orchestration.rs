@@ -128,6 +128,11 @@ pub async fn search_packages(
                             || version_compatible(&entry.version, &package.version))
                 })
                 .filter(|entry| {
+                    if let Some(hint) = package.source_hint.as_deref() {
+                        if hint != entry.source && !(hint == "bioc" && entry.source == "biocGit") {
+                            return false;
+                        }
+                    }
                     if entry.source == "github" {
                         crate::logic::normalize_github_repository(&package.name)
                             .is_some_and(|repository| entry.repository == repository)
