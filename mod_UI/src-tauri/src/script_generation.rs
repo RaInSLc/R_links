@@ -69,7 +69,7 @@ pub(crate) fn generate_script_inner(
     };
     let binary_mirror = is_binary_package_mirror(&mirror);
 
-    let packages_for_verify = if options.append_verify {
+    let mut packages_for_verify = if options.append_verify {
         packages.clone()
     } else {
         Vec::new()
@@ -80,6 +80,7 @@ pub(crate) fn generate_script_inner(
     }
 
     let mut output = Vec::new();
+    let mut installed_extended_forest = false;
     if options.parallel_install {
         output.push("options(Ncpus = parallel::detectCores())".to_string());
     }
@@ -128,10 +129,14 @@ pub(crate) fn generate_script_inner(
             requested_method.to_string()
         };
 
-        if let Some(best) = (!is_archive_url)
+        let matched_result = (!is_archive_url)
             .then(|| choose_best_result(&package.name, &results, package.source_hint.as_deref()))
             .flatten()
-        {
+            .filter(|result| {
+                package.source_hint.as_deref() != Some("r-forge") || result.source == "r-forge"
+            });
+
+        if let Some(best) = matched_result {
             let archive_github_decision = archive_github_decision(
                 &package.name,
                 best,
@@ -223,7 +228,17 @@ pub(crate) fn generate_script_inner(
                 .iter()
                 .any(|result| result.package.eq_ignore_ascii_case(&package.name))
         {
-            output.push("# [提示: CRAN/Bioconductor/GitHub 均未找到]".to_string());
+            if package.source_hint.as_deref() != Some("r-forge") {
+                output.push("# [提示: CRAN/Bioconductor/GitHub/R-Forge 均未找到]".to_string());
+            }
+        }
+
+        if requested_method == "auto" && package.source_hint.as_deref() == Some("r-forge") {
+            if matched_result.is_none() {
+                output.push("# [R-Forge 索引未验证，请确认包在仓库中可用]".to_string());
+            }
+            method = "rForge".to_string();
+            value = package.name.clone();
         }
 
         if requested_method == "auto"
@@ -262,6 +277,46 @@ pub(crate) fn generate_script_inner(
                 }
             ));
             continue;
+        }
+        if method == "rForge" && package.name == "gradientForest" {
+            output.push(format!(
+                "options(repos = c(CRAN = \"{}\"))",
+                escape_r(&mirror)
+            ));
+            if !installed_extended_forest {
+                output.push("# [先安装 gradientForest 的 R-Forge 依赖 extendedForest]".to_string());
+                output.push(generate_command_with_lib(
+                    "extendedForest",
+                    "rForge",
+                    "",
+                    options.conditional,
+                    &mirror,
+                    options.install_dependencies,
+                    options.r_lib_path.trim(),
+                )?);
+                if options.append_verify
+                    && !packages_for_verify
+                        .iter()
+                        .any(|item| item.name == "extendedForest")
+                {
+                    packages_for_verify.push(PackageInput {
+                        raw: "extendedForest".to_string(),
+                        name: "extendedForest".to_string(),
+                        version: String::new(),
+                        source_hint: Some("r-forge".to_string()),
+                    });
+                }
+                installed_extended_forest = true;
+            }
+        }
+        if method == "rForge" && package.name == "extendedForest" {
+            if installed_extended_forest && package.version.is_empty() {
+                continue;
+            }
+            installed_extended_forest = true;
+        }
+        if method == "rForge" && package.name == "gradientForest" {
+            output.push("# [安装 gradientForest 主包]".to_string());
         }
         output.push(generate_command_with_lib(
             &value,

@@ -38,7 +38,7 @@ mod tests {
             package: package.name.clone(),
             requested_version: String::new(),
             latest_version: "0.1-37".into(),
-            repository: "http://R-Forge.R-project.org".into(),
+            repository: "https://R-Forge.R-project.org".into(),
             real_name: package.name.clone(),
             source: "r-forge".into(),
             found: true,
@@ -50,6 +50,7 @@ mod tests {
             url,
             &GenerateOptions {
                 method: "auto".into(),
+                append_verify: true,
                 ..Default::default()
             },
             &[r_forge],
@@ -57,8 +58,57 @@ mod tests {
         .unwrap();
         assert!(script.contains("install.packages(\"gradientForest\""));
         assert!(script.contains("R-Forge.R-project.org"));
+        assert!(script.contains("repos = \"https://R-Forge.R-project.org\", type = \"source\""));
+        assert!(script.contains("options(repos = c(CRAN = \"https://cloud.r-project.org\"))"));
+        let dependency = script.find("install.packages(\"extendedForest\"").unwrap();
+        let main = script.find("install.packages(\"gradientForest\"").unwrap();
+        assert!(dependency < main);
+        assert!(script.contains("library(p, character.only = TRUE"));
+        assert!(script.contains("expected_versions <- c(\"\", \"\")"));
+        assert!(script.contains("packages <- c(\"gradientForest\", \"extendedForest\")"));
         assert!(!script.contains("install_github"));
         assert!(!script.contains("install_url"));
+    }
+
+    #[test]
+    fn r_forge_page_still_generates_source_install_when_search_fails() {
+        let script = generate_script(
+            "https://rdrr.io/rforge/gradientForest/",
+            &GenerateOptions {
+                method: "auto".into(),
+                ..Default::default()
+            },
+            &[],
+        )
+        .unwrap();
+        assert!(script.contains("R-Forge 索引未验证"));
+        assert!(script.contains("install.packages(\"extendedForest\""));
+        assert!(script.contains("install.packages(\"gradientForest\""));
+        assert!(!script.contains("remotes::install_version"));
+        assert!(!script.contains("install_github"));
+    }
+
+    #[test]
+    fn explicit_dependency_after_main_is_installed_before_main_only_once() {
+        let script = generate_script(
+            "https://rdrr.io/rforge/gradientForest/\nextendedForest r-forge",
+            &GenerateOptions {
+                method: "auto".into(),
+                ..Default::default()
+            },
+            &[],
+        )
+        .unwrap();
+        assert_eq!(
+            script
+                .matches("install.packages(\"extendedForest\"")
+                .count(),
+            1
+        );
+        assert!(
+            script.find("install.packages(\"extendedForest\"").unwrap()
+                < script.find("install.packages(\"gradientForest\"").unwrap()
+        );
     }
 
     #[test]

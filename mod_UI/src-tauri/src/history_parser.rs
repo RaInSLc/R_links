@@ -212,6 +212,7 @@ pub(crate) fn supported_cran_history_command(command: &str) -> bool {
                 .is_some_and(|mirror| {
                     normalize_cran_mirror_url(mirror.as_str()).is_ok()
                         || mirror.as_str() == "http://R-Forge.R-project.org"
+                        || mirror.as_str() == "https://R-Forge.R-project.org"
                 })
         })
 }

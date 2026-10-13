@@ -95,7 +95,7 @@ pub(crate) fn generate_command_with_lib(
             "BiocManager::install(\"{escaped_value}\", update = FALSE, ask = FALSE, dependencies = {dependencies}{lib_arg})"
         ),
         "rForge" => format!(
-            "install.packages(\"{escaped_value}\", repos = \"http://R-Forge.R-project.org\", dependencies = {dependencies}{lib_arg})"
+            "install.packages(\"{escaped_value}\", repos = \"https://R-Forge.R-project.org\", type = \"source\", dependencies = {dependencies}{lib_arg})"
         ),
         "biocGit" => {
             let (real_version, bioc_version) =

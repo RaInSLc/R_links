@@ -97,7 +97,7 @@ pub(crate) fn build_offline_results(
                             .unwrap_or("")
                             .to_string()
                     } else if source == "r-forge" {
-                        "http://R-Forge.R-project.org".to_string()
+                        "https://R-Forge.R-project.org".to_string()
                     } else {
                         String::new()
                     };

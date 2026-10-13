@@ -77,7 +77,12 @@ fn clean_result_repository_with(
             }
         }
         "r-forge" => {
-            if trimmed.is_empty() || trimmed == "http://R-Forge.R-project.org" {
+            if trimmed.is_empty()
+                || matches!(
+                    trimmed,
+                    "https://R-Forge.R-project.org" | "http://R-Forge.R-project.org"
+                )
+            {
                 Some(trimmed.to_string())
             } else {
                 None
@@ -200,7 +205,10 @@ fn is_trusted_emit_result(result: &SearchResult) -> bool {
         "bioc" => result.repository.is_empty(),
         "biocGit" => !result.repository.is_empty(),
         "github" => github_emit_identity_matches(result),
-        "r-forge" => result.repository == "http://R-Forge.R-project.org",
+        "r-forge" => matches!(
+            result.repository.as_str(),
+            "https://R-Forge.R-project.org" | "http://R-Forge.R-project.org"
+        ),
         _ => false,
     }
 }

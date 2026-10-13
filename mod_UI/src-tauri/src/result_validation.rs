@@ -218,7 +218,10 @@ pub(crate) fn is_trusted_found_result(
         "cran" | "bioc" => true,
         "biocGit" => !repository.is_empty(),
         "github" => !repository.is_empty() && real_name_is_valid,
-        "r-forge" => repository == "http://R-Forge.R-project.org",
+        "r-forge" => matches!(
+            repository,
+            "https://R-Forge.R-project.org" | "http://R-Forge.R-project.org"
+        ),
         _ => false,
     }
 }

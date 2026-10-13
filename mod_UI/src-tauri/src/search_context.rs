@@ -33,7 +33,7 @@ pub(crate) const SEARCH_LOGS_TRUNCATED_MESSAGE: &str = "检索日志达到上限
 pub(crate) const SEARCH_RESULTS_TRUNCATED_MESSAGE: &str = "检索结果达到上限，后续来源请求已停止";
 pub(crate) const AUTO_RETRY_LIMIT: usize = 1;
 pub(crate) const R_FORGE_PACKAGES_URL: &str = "https://r-forge.r-project.org/src/contrib/PACKAGES";
-pub(crate) const R_FORGE_REPOS_URL: &str = "http://R-Forge.R-project.org";
+pub(crate) const R_FORGE_REPOS_URL: &str = "https://R-Forge.R-project.org";
 pub(crate) static HTML_VERSION_RE: OnceLock<Regex> = OnceLock::new();
 
 #[derive(Debug, Deserialize)]

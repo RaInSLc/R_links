@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## [2026-10-13 10:00:00 +08:00] - R-Forge 源码安装纠正
+
+### Fixed
+
+- R-Forge 安装使用 HTTPS 仓库并显式指定 `type = "source"`；旧 HTTP 检索和缓存结果仍可识别。
+- `gradientForest` 在 R-Forge 安装前先从同一仓库安装 `extendedForest`，并配置 CRAN 镜像；启用安装后验证时包含依赖。
+- 显式 R-Forge 页面输入在索引未返回结果时继续生成源码安装脚本，并明确标注尚未验证，避免回退到 CRAN。
+
+### Tests
+
+- 增加源码安装顺序、索引失败回退和安装后验证回归断言；源码规模检查通过。
+- Rust 测试被第三方 `schemars` / `indexmap` 泛型冲突阻断，未进入项目测试。
+
 ## [2026-10-13 09:45:00 +08:00] - R-Forge 包页面来源识别
 
 ### Fixed
