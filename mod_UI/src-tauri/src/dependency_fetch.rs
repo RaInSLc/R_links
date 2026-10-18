@@ -1,7 +1,10 @@
 use super::dependency_parse::parse_description;
 use crate::limits::MAX_DEPENDENCY_METADATA_BYTES;
 use crate::logic::{is_valid_package_name, normalize_github_repository};
+use crate::search::{await_or_stop, RequestBudget, RoundTextCache};
 use crate::search_urls::validate_search_request_url_with_mirror;
+use std::sync::atomic::AtomicBool;
+use std::time::Instant;
 
 const BIOC_DEPENDENCY_CATEGORIES: &[&str] =
     &["bioc", "data/annotation", "data/experiment", "workflows"];
@@ -124,47 +127,68 @@ pub(crate) async fn fetch_description(
     cancelled: &std::sync::atomic::AtomicBool,
     budget: &crate::search::RequestBudget,
     deadline: std::time::Instant,
+    round_text: &RoundTextCache,
 ) -> Result<String, String> {
     let urls = build_dependency_urls(package, source, repository, mirror);
 
     for (url, is_packages_index) in urls {
-        budget.try_acquire()?;
-        match crate::search::await_or_stop(client.get(&url).send(), cancelled, budget, deadline)
-            .await?
-        {
-            Ok(mut resp) if resp.status().is_success() => {
-                // 依赖路径上限见 limits::MAX_DEPENDENCY_METADATA_BYTES（含 Bioc PACKAGES 索引）。
-                if resp
-                    .content_length()
-                    .is_some_and(|length| length > MAX_DEPENDENCY_METADATA_BYTES as u64)
-                {
-                    continue;
-                }
-                let mut body = Vec::new();
-                while let Some(chunk) =
-                    crate::search::await_or_stop(resp.chunk(), cancelled, budget, deadline)
-                        .await?
-                        .map_err(|error| error.to_string())?
-                {
-                    if body.len().saturating_add(chunk.len()) > MAX_DEPENDENCY_METADATA_BYTES {
-                        return Err("依赖元数据超过读取限制".to_string());
-                    }
-                    body.extend_from_slice(&chunk);
-                }
-                if let Ok(text) = String::from_utf8(body) {
-                    if is_packages_index {
-                        if let Some(entry) = extract_packages_index_entry(&text, package, version) {
-                            return Ok(entry);
-                        }
-                    } else if !text.trim().is_empty() {
-                        return Ok(text);
-                    }
-                }
+        // 同一轮次内多个依赖包会请求相同的 Bioc `PACKAGES` 索引；
+        // 通过轮次缓存共享一次实际下载，失败不入缓存。
+        let text = match round_text.dependency_cell(&url) {
+            Some(cell) => cell
+                .get_or_try_init(|| fetch_dependency_text(client, &url, cancelled, budget, deadline))
+                .await
+                .map(|value| value.clone())?,
+            None => fetch_dependency_text(client, &url, cancelled, budget, deadline).await?,
+        };
+        let Some(text) = text else {
+            continue;
+        };
+        if is_packages_index {
+            if let Some(entry) = extract_packages_index_entry(&text, package, version) {
+                return Ok(entry);
             }
-            _ => {}
+        } else if !text.trim().is_empty() {
+            return Ok(text);
         }
     }
     Err(format!("无法获取包 {} 的 DESCRIPTION 元数据", package))
+}
+
+/// 读取单个依赖元数据 URL；非成功状态和非 UTF-8 返回 `None`，由调用方继续尝试其它候选。
+async fn fetch_dependency_text(
+    client: &reqwest::Client,
+    url: &str,
+    cancelled: &AtomicBool,
+    budget: &RequestBudget,
+    deadline: Instant,
+) -> Result<Option<String>, String> {
+    budget.try_acquire()?;
+    let mut resp = match await_or_stop(client.get(url).send(), cancelled, budget, deadline).await? {
+        Ok(resp) => resp,
+        Err(_) => return Ok(None),
+    };
+    if !resp.status().is_success() {
+        return Ok(None);
+    }
+    // 依赖路径上限见 limits::MAX_DEPENDENCY_METADATA_BYTES（含 Bioc PACKAGES 索引）。
+    if resp
+        .content_length()
+        .is_some_and(|length| length > MAX_DEPENDENCY_METADATA_BYTES as u64)
+    {
+        return Ok(None);
+    }
+    let mut body = Vec::new();
+    while let Some(chunk) = await_or_stop(resp.chunk(), cancelled, budget, deadline)
+        .await?
+        .map_err(|error| error.to_string())?
+    {
+        if body.len().saturating_add(chunk.len()) > MAX_DEPENDENCY_METADATA_BYTES {
+            return Err("依赖元数据超过读取限制".to_string());
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Ok(String::from_utf8(body).ok())
 }
 
 pub(crate) fn extract_packages_index_entry(

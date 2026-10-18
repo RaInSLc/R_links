@@ -72,6 +72,7 @@ pub(crate) async fn resolve_dependencies(
     cancelled: &AtomicBool,
     budget: &crate::search::RequestBudget,
     deadline: std::time::Instant,
+    round_text: &crate::search::RoundTextCache,
 ) -> Result<DependencyGraph, String> {
     resolve_dependencies_inner(
         Some(app),
@@ -81,6 +82,7 @@ pub(crate) async fn resolve_dependencies(
         cancelled,
         budget,
         deadline,
+        round_text,
     )
     .await
 }
@@ -93,6 +95,7 @@ pub(crate) async fn resolve_dependencies_inner(
     cancelled: &AtomicBool,
     budget: &crate::search::RequestBudget,
     deadline: std::time::Instant,
+    round_text: &crate::search::RoundTextCache,
 ) -> Result<DependencyGraph, String> {
     let mut roots = Vec::new();
     let mut nodes_map: HashMap<String, DependencyNode> = HashMap::new();
@@ -242,6 +245,7 @@ pub(crate) async fn resolve_dependencies_inner(
                         cancelled,
                         budget,
                         deadline,
+                        round_text,
                     )
                     .await;
                     let parsed = fetch_result.map(|content| parse_package_dependencies(&content));

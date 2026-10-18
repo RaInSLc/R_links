@@ -331,7 +331,7 @@ pub async fn search_packages(
         log(app, run_id, &mut logs, "开始解析 R 包依赖关系图...");
         match await_or_stop(
             crate::dependency::resolve_dependencies(
-                app, &client, &results, settings, cancelled, &budget, deadline,
+                app, &client, &results, settings, cancelled, &budget, deadline, &round_text,
             ),
             cancelled,
             &budget,

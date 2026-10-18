@@ -96,6 +96,7 @@ async fn baseline_wide_dependencies() {
         ..Default::default()
     };
     let start = Instant::now();
+    let round_text = crate::search::RoundTextCache::new();
     let graph = crate::dependency::resolve_dependencies_inner(
         None,
         &reqwest::Client::new(),
@@ -104,6 +105,7 @@ async fn baseline_wide_dependencies() {
         &AtomicBool::new(false),
         &crate::search::RequestBudget::new(200),
         start + Duration::from_secs(30),
+        &round_text,
     )
     .await
     .unwrap();
@@ -133,9 +135,17 @@ async fn baseline_slow_network_deadline() {
     let client = reqwest::Client::new();
     let roots = roots();
     let deadline = start + Duration::from_millis(150);
+    let round_text = crate::search::RoundTextCache::new();
     let result = crate::search::await_or_stop(
         crate::dependency::resolve_dependencies_inner(
-            None, &client, &roots, &settings, &cancelled, &budget, deadline,
+            None,
+            &client,
+            &roots,
+            &settings,
+            &cancelled,
+            &budget,
+            deadline,
+            &round_text,
         ),
         &cancelled,
         &budget,

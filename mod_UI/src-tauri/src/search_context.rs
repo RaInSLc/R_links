@@ -180,18 +180,24 @@ impl RequestBudget {
 pub(crate) struct RoundTextCache {
     pub(crate) r_forge_index: Arc<tokio::sync::OnceCell<String>>,
     shared: Mutex<HashMap<String, Arc<tokio::sync::OnceCell<Option<String>>>>>,
+    dependency: Mutex<HashMap<String, Arc<tokio::sync::OnceCell<Option<String>>>>>,
 }
 
 /// 通用文本请求的轮次级条目上限。
 /// 单条文本已受 `MAX_TEXT_RESPONSE_BYTES` 限制，32 条意味着最坏约 16 MB
 /// 的瞬态占用；实际包页面通常远小于上限。
 pub(crate) const MAX_SHARED_TEXT_ENTRIES: usize = 32;
+/// 依赖元数据的轮次级条目上限。Bioc 依赖会按分类重复请求同一批
+/// `PACKAGES` 索引，单条上限为 `MAX_DEPENDENCY_METADATA_BYTES`；
+/// 8 条覆盖 release 与指定版本的主要分类组合。
+pub(crate) const MAX_DEPENDENCY_TEXT_ENTRIES: usize = 8;
 
 impl RoundTextCache {
     pub(crate) fn new() -> Self {
         Self {
             r_forge_index: Arc::new(tokio::sync::OnceCell::new()),
             shared: Mutex::new(HashMap::new()),
+            dependency: Mutex::new(HashMap::new()),
         }
     }
 
@@ -201,17 +207,34 @@ impl RoundTextCache {
         &self,
         url: &str,
     ) -> Option<Arc<tokio::sync::OnceCell<Option<String>>>> {
-        let mut entries = self.shared.lock().unwrap_or_else(|error| error.into_inner());
-        if let Some(cell) = entries.get(url) {
-            return Some(cell.clone());
-        }
-        if entries.len() >= MAX_SHARED_TEXT_ENTRIES {
-            return None;
-        }
-        let cell = Arc::new(tokio::sync::OnceCell::new());
-        entries.insert(url.to_string(), cell.clone());
-        Some(cell)
+        shared_cell_from(&self.shared, url, MAX_SHARED_TEXT_ENTRIES)
     }
+
+    /// 返回依赖元数据 URL 对应的共享单元；达到条目上限后返回 `None`。
+    /// 依赖路径同样不附加 Token，且只访问公共元数据地址。
+    pub(crate) fn dependency_cell(
+        &self,
+        url: &str,
+    ) -> Option<Arc<tokio::sync::OnceCell<Option<String>>>> {
+        shared_cell_from(&self.dependency, url, MAX_DEPENDENCY_TEXT_ENTRIES)
+    }
+}
+
+fn shared_cell_from(
+    entries: &Mutex<HashMap<String, Arc<tokio::sync::OnceCell<Option<String>>>>>,
+    url: &str,
+    limit: usize,
+) -> Option<Arc<tokio::sync::OnceCell<Option<String>>>> {
+    let mut entries = entries.lock().unwrap_or_else(|error| error.into_inner());
+    if let Some(cell) = entries.get(url) {
+        return Some(cell.clone());
+    }
+    if entries.len() >= limit {
+        return None;
+    }
+    let cell = Arc::new(tokio::sync::OnceCell::new());
+    entries.insert(url.to_string(), cell.clone());
+    Some(cell)
 }
 
 pub(crate) struct SearchContext<'a> {

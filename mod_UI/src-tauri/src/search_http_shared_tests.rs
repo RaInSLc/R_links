@@ -122,4 +122,18 @@ mod tests {
         }
         assert!(cache.shared_cell("https://example.com/overflow").is_none());
     }
+
+    #[test]
+    fn dependency_text_cells_are_reused_and_bounded() {
+        let cache = RoundTextCache::new();
+        let index_url = "https://bioconductor.org/packages/release/bioc/src/contrib/PACKAGES";
+        let first = cache.dependency_cell(index_url).unwrap();
+        let same = cache.dependency_cell(index_url).unwrap();
+        assert!(Arc::ptr_eq(&first, &same));
+
+        for index in 0..MAX_DEPENDENCY_TEXT_ENTRIES {
+            let _ = cache.dependency_cell(&format!("https://bioconductor.org/fill-{index}"));
+        }
+        assert!(cache.dependency_cell("https://bioconductor.org/overflow").is_none());
+    }
 }
