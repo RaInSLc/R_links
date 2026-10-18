@@ -167,13 +167,17 @@ If there is no `.codegraph/` directory, skip CodeGraph entirely — indexing is 
 ### 构建与发布
 
 - Tauri 配置中的 `beforeBuildCommand` 会先生成 `mod_UI/dist/`，发布前必须使用完整 Tauri 构建流程验证。
-- 修改前端源码后不得只运行旧安装包验证；必须重新执行前端构建并重新打包安装程序。
+- 完成大范围功能修改、跨模块调整或影响运行时行为的配置修改后，不得只运行旧安装包验证；必须先递增版本号，再重新构建并输出当前版本的 portable EXE。安装器（MSI/NSIS）默认不生成，仅在用户或发布流程明确要求时生成。
+- 每次打包前必须同步递增以下三处版本号，三者必须完全一致：`mod_UI/package.json`、`mod_UI/src-tauri/tauri.conf.json`、`mod_UI/src-tauri/Cargo.toml`；同时更新 `mod_UI/package-lock.json`、`mod_UI/src-tauri/Cargo.lock` 中对应的项目版本。禁止使用与上一次交付相同或更低的版本号，禁止只修改单一版本来源。
+- portable EXE 必须复制到项目根目录 `release\`，文件名必须包含实际版本号；打包后必须对新 EXE 执行启动冒烟测试：启动新文件、确认进程成功创建并持续运行、检查进程退出码或启动错误输出、确认无立即崩溃后结束测试进程。测试结果、EXE 路径、版本号、文件大小和 SHA-256 必须写入本轮操作记录；启动失败或出现未解释错误时不得标记本轮完成。
+- EXE 冒烟测试必须针对本轮新生成的文件，不得使用旧版本、旧安装器或开发服务器替代；测试结束后应关闭测试进程，避免锁定 `release\` 产物。
 - `tauri.key`、Token、代理凭据和用户数据不得提交。
 - 未经用户明确要求，不提交 `README.md` 等无关工作区改动。
 - **打包必须绕开 npm 的环境剥离**：`npm run` 会把 `TEMP`、`TMP`、`USERPROFILE` 从脚本环境中删掉（`npm run env` 只剩约 40 个变量），MSVC `link.exe` 取不到 `%TEMP%` 时会回退到对当前用户不可写的 `C:\Windows`，报 `LNK1104: 无法打开文件 "C:\Windows\lnk{...}.tmp"`，使 `npm run tauri build` **必然失败**。正确命令是在 `mod_UI/` 下执行 `./node_modules/.bin/tauri build`（直接调用 CLI 的 node 入口，继承完整环境）。
 - 本机 `Z:` 是 SMB 网络共享（`\\10.0.0.163\pythonProject`），Rust 全量编译会间歇性报 `os error 5（拒绝访问）`（并发写入竞争，已排除磁盘空间与权限）。使用 `报告/ai_codes/retry_build.sh <工作目录> <日志文件> <最大次数> -- <命令>` 做"失败即重试"，依托 cargo 增量缓存逐次推进：实测约 11~13 crate/min，明显快于 `cargo test -j 1` 的约 2.7 crate/min（后者虽稳定但代价过高）。
 - 产物归档：安装程序与免安装主程序在构建后复制到根目录 `release/`（该目录已被 `.gitignore` 忽略）。
 - 本地打包统一用 `npm run package:local`（等价 `node scripts/build_local.mjs`）：它会补齐被 npm 剥离的 `TEMP`/`TMP`/`USERPROFILE`，只在"网络盘写入竞争"特征出现时重试，按有无签名密钥决定是否产出 updater 产物，并在有 `.sig` 时生成并校验 `release/latest.json`。
+- 仅生成 portable EXE 时使用 Tauri CLI 的 `--no-bundle` 流程，并将构建后的 `mod_ui.exe` 复制为带版本号的 `release\R_Package_Command_Center_<版本>_portable.exe`；不得因为默认跳过安装器而跳过 EXE 启动验证。
 
 ### 自动更新链路（发布前必须逐项确认）
 
