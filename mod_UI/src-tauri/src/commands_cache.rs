@@ -264,4 +264,20 @@ mod cache_match_tests {
         ));
         assert!(!matches(&item, "dplyr", "cran", "1.1.4", "", "other"));
     }
+
+    #[test]
+    fn ordinary_source_names_are_case_insensitive_but_github_identity_is_strict() {
+        let ordinary = entry("Dplyr", "cran", "1.1.4", "", "Dplyr");
+        assert!(matches(&ordinary, "dplyr", "cran", "1.1.4", "", "dplyr"));
+
+        let github = entry("Owner/Repo", "github", "1.0.0", "Owner/Repo", "Owner/Repo");
+        assert!(!matches(
+            &github,
+            "owner/repo",
+            "github",
+            "1.0.0",
+            "Owner/Repo",
+            "owner/repo"
+        ));
+    }
 }

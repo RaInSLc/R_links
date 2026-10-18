@@ -345,8 +345,7 @@ pub(crate) fn clear_invalidated_cache(app: &AppHandle) -> Result<usize, String> 
     save_cache(app, &c)?;
     Ok(n - c.len())
 }
-/// 缓存身份匹配：大小写敏感，GitHub 身份仅靠 `repository` 区分。
-/// 大小写不同的包名（如 `Scissor` 与 `scissor`）必须视为不同记录。
+/// 缓存身份匹配：普通来源的包名大小写不敏感，GitHub 保留仓库标识的严格匹配。
 pub(crate) fn cache_entry_matches(
     entry: &PackageCacheEntry,
     package: &str,
@@ -355,11 +354,16 @@ pub(crate) fn cache_entry_matches(
     repository: &str,
     real_name: &str,
 ) -> bool {
-    entry.package_name == package.trim()
+    let package_matches = if source.eq_ignore_ascii_case("github") {
+        entry.package_name == package.trim() && entry.real_name == real_name
+    } else {
+        entry.package_name.eq_ignore_ascii_case(package.trim())
+            && entry.real_name.eq_ignore_ascii_case(real_name)
+    };
+    package_matches
         && entry.source == source
         && entry.version == version
         && entry.repository == repository
-        && entry.real_name == real_name
 }
 
 pub(crate) fn delete_cache_entry(
