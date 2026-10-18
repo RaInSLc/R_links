@@ -89,4 +89,26 @@ describe("AiAssistantPanel", () => {
 
     await waitFor(() => expect(onStatusChange).toHaveBeenCalledWith("AI 分析失败：AI 助手未启用"));
   });
+
+  it("显示报告摘要并支持快速提问", async () => {
+    vi.mocked(tauriCore.invoke).mockResolvedValue({ content: "需要额外处理", model: "hy3", latencyMs: 80 });
+    render(
+      <AiAssistantPanel
+        input="dplyr\nunknown_pkg"
+        results={[...results, { ...results[0], package: "unknown_pkg", found: false, status: "missing" }]}
+        logs={["检索完成"]}
+        enabled
+        onStatusChange={vi.fn()}
+        onOpenSettings={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("2 条结果")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "哪些包需要额外处理？" }));
+    fireEvent.click(screen.getByText("AI 分析"));
+
+    await waitFor(() => expect(tauriCore.invoke).toHaveBeenCalledWith("ai_analyze_search", expect.objectContaining({
+      question: "哪些包需要额外处理？",
+    })));
+  });
 });

@@ -20,6 +20,12 @@ interface Props {
   onOpenSettings: () => void;
 }
 
+const QUICK_QUESTIONS = [
+  "哪些包可以直接安装？",
+  "哪些包需要额外处理？",
+  "请解释检索失败的主要原因。",
+];
+
 export function AiAssistantPanel({
   input,
   results,
@@ -31,6 +37,10 @@ export function AiAssistantPanel({
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);
   const [answer, setAnswer] = useState<AiChatResult | null>(null);
+  const foundCount = results.filter((result) => result.found).length;
+  const missingCount = results.filter((result) => !result.found && result.status !== "error").length;
+  const errorCount = results.filter((result) => !result.found && result.status === "error").length;
+  const dataReady = results.length > 0 || Boolean(input.trim());
 
   const analyze = async () => {
     setLoading(true);
@@ -60,7 +70,7 @@ export function AiAssistantPanel({
             type="button"
             className="button primary"
             onClick={() => void analyze()}
-            disabled={loading || (results.length === 0 && !input.trim())}
+            disabled={loading || !dataReady}
           >
             {loading ? "分析中..." : "AI 分析"}
           </button>
@@ -75,6 +85,11 @@ export function AiAssistantPanel({
         </div>
       ) : (
         <>
+          <div className="ai-report-summary" aria-label="当前报告摘要">
+            <span>报告摘要</span>
+            <strong>{results.length} 条结果</strong>
+            <small>已找到 {foundCount} · 待处理 {missingCount} · 错误 {errorCount} · 日志 {logs.length} 条</small>
+          </div>
           <label className="field compact">
             <span>可选问题</span>
             <input
@@ -84,22 +99,33 @@ export function AiAssistantPanel({
               maxLength={1000}
             />
           </label>
+          <div className="ai-quick-questions" aria-label="常用分析问题">
+            <span>快速提问</span>
+            {QUICK_QUESTIONS.map((prompt) => (
+              <button key={prompt} type="button" className="ai-question-chip" onClick={() => setQuestion(prompt)}>
+                {prompt}
+              </button>
+            ))}
+          </div>
           {answer ? (
             <div className="ai-answer">
               <div className="ai-answer-meta">
                 <span>{answer.model} · {answer.latencyMs}ms</span>
-                <button
-                  type="button"
-                  className="text-button"
-                  onClick={() => {
-                    void writeText(answer.content).then(
-                      () => onStatusChange("已复制 AI 分析结果"),
-                      () => onStatusChange("复制 AI 分析结果失败"),
-                    );
-                  }}
-                >
-                  复制
-                </button>
+                <div className="ai-answer-actions">
+                  <button type="button" className="text-button" onClick={() => setAnswer(null)}>清空</button>
+                  <button
+                    type="button"
+                    className="text-button"
+                    onClick={() => {
+                      void writeText(answer.content).then(
+                        () => onStatusChange("已复制 AI 分析结果"),
+                        () => onStatusChange("复制 AI 分析结果失败"),
+                      );
+                    }}
+                  >
+                    复制
+                  </button>
+                </div>
               </div>
               <pre>{answer.content}</pre>
             </div>
