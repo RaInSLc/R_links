@@ -63,6 +63,14 @@ pub(crate) fn normalize_ai_endpoint(value: &str) -> Result<String, String> {
     if !trimmed.contains("://") {
         return Err("AI 接口地址必须以 http:// 或 https:// 开头".to_string());
     }
+    // URL 解析会折叠上级路径，必须在规范化前检查原始路径段。
+    let raw_address = trimmed.split("://").nth(1).unwrap_or_default();
+    let raw_path = raw_address.split(['?', '#']).next().unwrap_or_default();
+    if raw_path.split(['/', '\\']).skip(1).any(|segment| {
+        segment.to_ascii_lowercase().replace("%2e", ".") == ".."
+    }) {
+        return Err("AI 接口地址不允许包含上级路径".to_string());
+    }
     let parsed = url::Url::parse(trimmed).map_err(|_| "AI 接口地址格式无效".to_string())?;
     if !matches!(parsed.scheme(), "http" | "https") {
         return Err("AI 接口仅支持 http 或 https".to_string());
@@ -418,6 +426,9 @@ mod tests {
         assert!(normalize_ai_endpoint("http://user:pass@127.0.0.1/v1").is_err());
         assert!(normalize_ai_endpoint("http://127.0.0.1/v1?x=1").is_err());
         assert!(normalize_ai_endpoint("http://127.0.0.1/v1/../admin").is_err());
+        for path in ["%2e%2e", ".%2E", "%2e."] {
+            assert!(normalize_ai_endpoint(&format!("http://127.0.0.1/v1/{path}/admin")).is_err());
+        }
     }
 
     #[test]

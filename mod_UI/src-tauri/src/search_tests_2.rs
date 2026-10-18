@@ -3,6 +3,7 @@ use super::*;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::logic::parse_input_line;
     use crate::search_sanitize::{MAX_SEARCH_LOG_CHARS, SEARCH_LOG_EMPTY_MESSAGE};
 
     #[tokio::test]
