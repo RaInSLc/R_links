@@ -145,7 +145,7 @@ pub async fn search_packages(
                         matches!(
                             entry.source.as_str(),
                             "cran" | "bioc" | "biocGit" | "r-forge"
-                        ) && entry.package_name == package.name
+                        ) && entry.package_name.eq_ignore_ascii_case(&package.name)
                             && !package.name.contains('/')
                     }
                 })
@@ -411,6 +411,7 @@ fn deduplicate_search_inputs(packages: Vec<PackageInput>) -> Vec<PackageInput> {
 #[cfg(test)]
 mod deduplication_tests {
     use super::{deduplicate_search_inputs, source_hint_matches_cache};
+    use crate::models::PackageCacheEntry;
     use crate::models::PackageInput;
 
     fn package(name: &str, version: &str, source: Option<&str>) -> PackageInput {
@@ -445,6 +446,7 @@ mod deduplication_tests {
         assert!(source_hint_matches_cache("BIOC", "biocGit"));
         assert!(!source_hint_matches_cache("github", "cran"));
     }
+
 }
 
 #[cfg(test)]
