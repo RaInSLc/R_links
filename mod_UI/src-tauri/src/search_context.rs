@@ -4,10 +4,13 @@ use regex::Regex;
 use reqwest::{Client, RequestBuilder};
 use serde::{Deserialize, Serialize};
 use std::future::Future;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 pub(crate) const BIOC_VERSIONS: &[&str] = &[
     "3.23", "3.22", "3.21", "3.20", "3.19", "3.18", "3.17", "3.16", "3.15", "3.14", "3.13", "3.12",
     "3.11", "3.10", "3.9", "3.8", "3.7", "3.6", "3.5", "3.4", "3.3", "3.2", "3.1", "3.0",
@@ -24,6 +27,7 @@ pub(crate) const MAX_JSON_RESPONSE_BYTES: usize = 1024 * 1024;
 pub(crate) const MAX_GITHUB_SEARCH_ITEMS: usize = 10;
 pub(crate) const MAX_GITHUB_REPOSITORY_CHARS: usize = 200;
 pub(crate) const MAX_SEARCH_HTTP_REQUESTS: usize = 200;
+pub(crate) const MAX_HOST_IN_FLIGHT_REQUESTS: usize = 4;
 pub(crate) const MAX_SEARCH_DURATION: Duration = Duration::from_secs(300);
 pub(crate) const MAX_SEARCH_RESULTS: usize = MAX_PACKAGE_LINES * 16;
 pub(crate) const MAX_SEARCH_LOGS: usize = 1_000;
@@ -100,6 +104,7 @@ pub(crate) fn emit_log_batch(app: &AppHandle, run_id: u64, messages: &[String]) 
 pub(crate) struct RequestBudget {
     remaining: AtomicUsize,
     exhausted: AtomicBool,
+    host_limits: Mutex<HashMap<String, Arc<Semaphore>>>,
 }
 
 impl RequestBudget {
@@ -107,6 +112,7 @@ impl RequestBudget {
         Self {
             remaining: AtomicUsize::new(limit),
             exhausted: AtomicBool::new(false),
+            host_limits: Mutex::new(HashMap::new()),
         }
     }
 
@@ -138,6 +144,33 @@ impl RequestBudget {
     /// （如 GitHub DESCRIPTION 探测在余量不足时降级）。
     pub(crate) fn remaining(&self) -> usize {
         self.remaining.load(Ordering::SeqCst)
+    }
+
+    async fn acquire_host(
+        &self,
+        host: &str,
+        cancelled: &AtomicBool,
+        deadline: Instant,
+    ) -> Result<OwnedSemaphorePermit, String> {
+        let semaphore = {
+            let mut limits = self
+                .host_limits
+                .lock()
+                .map_err(|_| "主机请求限制器状态不可用".to_string())?;
+            limits
+                .entry(host.to_ascii_lowercase())
+                .or_insert_with(|| Arc::new(Semaphore::new(MAX_HOST_IN_FLIGHT_REQUESTS)))
+                .clone()
+        };
+        tokio::select! {
+            biased;
+            _ = wait_until_search_stopped(cancelled, self) => Err(SEARCH_STOPPED_ERROR.to_string()),
+            _ = tokio::time::sleep_until(tokio::time::Instant::from_std(deadline)) => {
+                Err("检索任务超时".to_string())
+            }
+            permit = semaphore.acquire_owned() => permit
+                .map_err(|_| "主机请求限制器已关闭".to_string()),
+        }
     }
 }
 
@@ -228,6 +261,19 @@ pub(crate) async fn send_request(
     context: &SearchContext<'_>,
     request: RequestBuilder,
 ) -> Result<reqwest::Response, String> {
+    let host = request
+        .try_clone()
+        .and_then(|clone| clone.build().ok())
+        .and_then(|request| request.url().host_str().map(str::to_owned));
+    let _host_permit = match host {
+        Some(host) => Some(
+            context
+                .budget
+                .acquire_host(&host, context.cancelled, context.deadline)
+                .await?,
+        ),
+        None => None,
+    };
     await_or_stop(
         request.send(),
         context.cancelled,
@@ -260,5 +306,44 @@ pub(crate) fn log(app: &AppHandle, run_id: u64, logs: &mut Vec<String>, message:
                 messages: vec![message],
             },
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn host_limiters_are_shared_case_insensitively() {
+        let budget = RequestBudget::new(10);
+        let cancelled = AtomicBool::new(false);
+        let deadline = Instant::now() + Duration::from_secs(1);
+        let first = budget
+            .acquire_host("API.GITHUB.COM", &cancelled, deadline)
+            .await
+            .unwrap();
+        let second = budget
+            .acquire_host("api.github.com", &cancelled, deadline)
+            .await
+            .unwrap();
+        assert_eq!(budget.host_limits.lock().unwrap().len(), 1);
+        drop((first, second));
+    }
+
+    #[tokio::test]
+    async fn host_limiters_keep_different_hosts_independent() {
+        let budget = RequestBudget::new(10);
+        let cancelled = AtomicBool::new(false);
+        let deadline = Instant::now() + Duration::from_secs(1);
+        let github = budget
+            .acquire_host("api.github.com", &cancelled, deadline)
+            .await
+            .unwrap();
+        let cran = budget
+            .acquire_host("cloud.r-project.org", &cancelled, deadline)
+            .await
+            .unwrap();
+        assert_eq!(budget.host_limits.lock().unwrap().len(), 2);
+        drop((github, cran));
     }
 }
