@@ -179,13 +179,38 @@ impl RequestBudget {
 /// 避免同一轮次内多个包重复下载同一份大索引。
 pub(crate) struct RoundTextCache {
     pub(crate) r_forge_index: Arc<tokio::sync::OnceCell<String>>,
+    shared: Mutex<HashMap<String, Arc<tokio::sync::OnceCell<Option<String>>>>>,
 }
+
+/// 通用文本请求的轮次级条目上限。
+/// 单条文本已受 `MAX_TEXT_RESPONSE_BYTES` 限制，32 条意味着最坏约 16 MB
+/// 的瞬态占用；实际包页面通常远小于上限。
+pub(crate) const MAX_SHARED_TEXT_ENTRIES: usize = 32;
 
 impl RoundTextCache {
     pub(crate) fn new() -> Self {
         Self {
             r_forge_index: Arc::new(tokio::sync::OnceCell::new()),
+            shared: Mutex::new(HashMap::new()),
         }
+    }
+
+    /// 返回 URL 对应的共享单元；达到条目上限后返回 `None`，调用方改为普通请求。
+    /// 仅 `get_text` 使用：该入口从不附加 GitHub Token，因此不存在鉴权串用。
+    pub(crate) fn shared_cell(
+        &self,
+        url: &str,
+    ) -> Option<Arc<tokio::sync::OnceCell<Option<String>>>> {
+        let mut entries = self.shared.lock().unwrap_or_else(|error| error.into_inner());
+        if let Some(cell) = entries.get(url) {
+            return Some(cell.clone());
+        }
+        if entries.len() >= MAX_SHARED_TEXT_ENTRIES {
+            return None;
+        }
+        let cell = Arc::new(tokio::sync::OnceCell::new());
+        entries.insert(url.to_string(), cell.clone());
+        Some(cell)
     }
 }
 

@@ -48,6 +48,22 @@ pub(crate) async fn get_text(
     context: &mut SearchContext<'_>,
     url: &str,
 ) -> Result<Option<String>, String> {
+    // 同一轮次内相同 URL 的文本请求共享一次实际网络往返：
+    // 多版本同包输入会重复请求相同的 CRAN 主页与 Archive 列表。
+    // 该入口不附加任何鉴权头，错误不写入缓存，失败后仍可重试。
+    match context.round_text.shared_cell(url) {
+        Some(cell) => cell
+            .get_or_try_init(|| fetch_text(context, url))
+            .await
+            .map(|text| text.clone()),
+        None => fetch_text(context, url).await,
+    }
+}
+
+async fn fetch_text(
+    context: &mut SearchContext<'_>,
+    url: &str,
+) -> Result<Option<String>, String> {
     #[cfg(test)]
     {
         let mock_result = MOCK_GET_TEXT.with(|mock| mock.borrow_mut().as_mut().map(|f| f(url)));
