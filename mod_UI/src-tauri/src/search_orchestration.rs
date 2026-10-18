@@ -134,7 +134,7 @@ pub async fn search_packages(
                 })
                 .filter(|entry| {
                     if let Some(hint) = package.source_hint.as_deref() {
-                        if hint != entry.source && !(hint == "bioc" && entry.source == "biocGit") {
+                        if !source_hint_matches_cache(hint, &entry.source) {
                             return false;
                         }
                     }
@@ -384,6 +384,11 @@ pub async fn search_packages(
     })
 }
 
+fn source_hint_matches_cache(hint: &str, source: &str) -> bool {
+    hint.eq_ignore_ascii_case(source)
+        || (hint.eq_ignore_ascii_case("bioc") && source.eq_ignore_ascii_case("biocGit"))
+}
+
 fn deduplicate_search_inputs(packages: Vec<PackageInput>) -> Vec<PackageInput> {
     let mut unique = Vec::with_capacity(packages.len());
     for package in packages {
@@ -405,7 +410,7 @@ fn deduplicate_search_inputs(packages: Vec<PackageInput>) -> Vec<PackageInput> {
 
 #[cfg(test)]
 mod deduplication_tests {
-    use super::deduplicate_search_inputs;
+    use super::{deduplicate_search_inputs, source_hint_matches_cache};
     use crate::models::PackageInput;
 
     fn package(name: &str, version: &str, source: Option<&str>) -> PackageInput {
@@ -432,6 +437,13 @@ mod deduplication_tests {
         assert_eq!(result[1].version, "1.0.0");
         assert_eq!(result[2].source_hint.as_deref(), Some("CRAN"));
         assert_eq!(result[3].name, "ggplot2");
+    }
+
+    #[test]
+    fn source_hint_matching_is_case_insensitive_and_keeps_bioc_alias() {
+        assert!(source_hint_matches_cache("CRAN", "cran"));
+        assert!(source_hint_matches_cache("BIOC", "biocGit"));
+        assert!(!source_hint_matches_cache("github", "cran"));
     }
 }
 
