@@ -114,7 +114,7 @@ const splitLine = (line: string, rules: InputRules, context?: PreviewContext) =>
     .map((s) => (ctx.stripQuotes ? s.replace(/^["']|["']$/g, "") : s).trim())
     .filter((s) => Boolean(s) && !isExcludedSegment(s, ctx));
 };
-export const normalizePackageInputDisplay = (value: string) => { let changed = false; const lines = value.split(/\r?\n/).flatMap((line) => { const t = line.trim(); if (!t.startsWith("|") || !t.endsWith("|")) return [line]; changed = true; const cells = t.replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim()); const p = cells[0] ?? ""; return !p || cells.every((c) => /^:?-{2,}:?$/.test(c)) || /^(包名|package)$/i.test(p) ? [] : [p]; }); while (changed && lines.length && !lines[lines.length - 1]?.trim()) lines.pop(); return changed ? lines.join("\n") : value; };
+export const normalizePackageInputDisplay = (value: string) => { let changed = false; const lines = value.split(/\r?\n/).flatMap((line) => { const t = line.trim(); if (!t.startsWith("|") || !t.endsWith("|")) return [line]; changed = true; const cells = t.replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim()); const p = cells[0] ?? ""; if (!p || cells.every((c) => /^:?-{2,}:?$/.test(c)) || /^(包名|package)$/i.test(p)) return []; const source = (cells[1] ?? "").replace(/[（）()]/g, " ").trim(); return [`${p} ${source}`.trim()]; }); while (changed && lines.length && !lines[lines.length - 1]?.trim()) lines.pop(); return changed ? lines.join("\n") : value; };
 export const trimTrailingBlankLines = (value: string) => value.replace(/(?:\r?\n[\t ]*)+$/g, "");
 /** 显式「清理输入」：去首尾空白、去空行、统一全角分隔符，保留注释行。仅供显式操作调用，不得放入 onChange。 */
 export const cleanPackageInput = (value: string) => {
@@ -170,12 +170,17 @@ export const inputValueTooLarge = (value: string, rules: InputRules = defaultInp
   || nonEmptyLineBytesExceeds(value, MAX_INPUT_LINE_BYTES)
   || utf8Length(value) > MAX_INPUT_CHARS;
 export const githubTokenTextAllowed = (value: string) => /^[\x21-\x7E]*$/.test(value);
-export function settingsFieldLabel(field: "proxy" | "githubToken" | "cranMirror" | "rLibPath") {
+export function settingsFieldLabel(
+  field: "proxy" | "githubToken" | "cranMirror" | "rLibPath" | "aiEndpoint" | "aiModel" | "aiApiKey",
+) {
   const labels = {
     proxy: "网络代理",
     githubToken: "GitHub Token",
     cranMirror: "CRAN 镜像",
     rLibPath: "R 库路径",
+    aiEndpoint: "AI 接口地址",
+    aiModel: "AI 模型",
+    aiApiKey: "AI 密钥",
   };
   return labels[field];
 }

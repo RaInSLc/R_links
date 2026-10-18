@@ -82,6 +82,15 @@ describe("WorkspaceView", () => {
     expect(editor).toHaveValue("dplyr\n");
   });
 
+  it("R 安装脚本粘贴按选区插入而不覆盖已有输入", () => {
+    const onInputChange = vi.fn(() => "accepted");
+    render(<WorkspaceView {...defaultProps} input={"dplyr\nexisting"} onInputChange={onInputChange} />);
+    const editor = screen.getByRole("textbox", { name: "R 包输入列表" }) as HTMLTextAreaElement;
+    editor.setSelectionRange(6, 6);
+    fireEvent.paste(editor, { clipboardData: { getData: () => 'install.packages("tidyr")' } });
+    expect(onInputChange).toHaveBeenCalledWith("dplyr\ntidyrexisting", "clipboard");
+  });
+
   it("导入拒绝不显示成功，超大文件不读取", async () => {
     const onInputChange = vi.fn(() => "rejected");
     const { container } = render(<WorkspaceView {...defaultProps} onInputChange={onInputChange} />);

@@ -31,6 +31,10 @@ describe('SettingsView Component', () => {
       pinnedMethods: [...defaultSettings.pinnedMethods],
       pipIndex: defaultSettings.pipIndex,
       condaChannels: [...defaultSettings.condaChannels],
+      aiEnabled: defaultSettings.aiEnabled,
+      aiEndpoint: defaultSettings.aiEndpoint,
+      aiModel: defaultSettings.aiModel,
+      aiApiKey: "",
     },
     tokenConfigured: false,
     showToken: false,
@@ -87,6 +91,12 @@ describe('SettingsView Component', () => {
     onSaveInputRules: vi.fn(),
     inputRulesBusy: false,
     onStatusChange: vi.fn(),
+    aiKeyConfigured: false,
+    onAiEnabledChange: vi.fn(),
+    onAiEndpointChange: vi.fn(),
+    onAiModelChange: vi.fn(),
+    onAiApiKeyChange: vi.fn(),
+    onClearAiKey: vi.fn(),
   });
 
   it('点击“保存过滤规则”按钮时，应以无参方式触发 onSaveInputRules 回调', () => {

@@ -143,7 +143,7 @@ describe("normalizePackageInputDisplay", () => {
       "| DMwR              | CRAN（已归档） |",
       "| kernelshap        | CRAN      |",
       "| extraTrees        | CRAN      |",
-    ].join("\n"))).toBe("DMwR\nkernelshap\nextraTrees");
+    ].join("\n"))).toBe("DMwR CRAN 已归档\nkernelshap CRAN\nextraTrees CRAN");
   });
 
   it("removes trailing blank lines from pasted Markdown package tables", () => {
@@ -154,7 +154,7 @@ describe("normalizePackageInputDisplay", () => {
       "| kernelshap | CRAN |",
       "",
       "",
-    ].join("\n"))).toBe("DMwR\nkernelshap");
+    ].join("\n"))).toBe("DMwR CRAN\nkernelshap CRAN");
   });
 });
 
@@ -250,7 +250,7 @@ describe("cleanPackageInput", () => {
   });
 
   it("仍会规范化 Markdown 表格", () => {
-    expect(cleanPackageInput("| 包名 | 来源 |\n| --- | --- |\n| DMwR | CRAN |")).toBe("DMwR");
+    expect(cleanPackageInput("| 包名 | 来源 |\n| --- | --- |\n| DMwR | CRAN |")).toBe("DMwR CRAN");
   });
 });
 

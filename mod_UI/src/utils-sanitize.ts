@@ -1,5 +1,8 @@
 import { sourceNames, type Method } from "./types";
 import {
+  DEFAULT_AI_ENDPOINT,
+  DEFAULT_AI_MODEL,
+  MAX_AI_MODEL_CHARS,
   MAX_HISTORY_FIELD_CHARS,
   MAX_INPUT_CHARS,
   MAX_RESULT_FIELD_CHARS,
@@ -333,6 +336,10 @@ export function sanitizePublicSettings(value: unknown): PublicSettings {
           .filter(Boolean)
           .slice(0, PUBLIC_SETTINGS_CONDA_MAX)
       : PUBLIC_SETTINGS_CONDA_FALLBACK,
+    aiEnabled: safeBoolean(s.aiEnabled),
+    aiEndpoint: safeText(s.aiEndpoint, MAX_RESULT_FIELD_CHARS) || DEFAULT_AI_ENDPOINT,
+    aiModel: safeText(s.aiModel, MAX_AI_MODEL_CHARS) || DEFAULT_AI_MODEL,
+    aiKeyConfigured: safeBoolean(s.aiKeyConfigured),
   };
 }
 

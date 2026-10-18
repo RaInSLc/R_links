@@ -37,6 +37,10 @@ pub(crate) fn clear_github_token_settings(mut settings: Settings) -> Result<Sett
     settings.github_token.clear();
     settings.normalized()
 }
+pub(crate) fn clear_ai_api_key_settings(mut settings: Settings) -> Result<Settings, String> {
+    settings.ai_api_key.clear();
+    settings.normalized()
+}
 #[tauri::command]
 pub(crate) fn load_settings(app: AppHandle) -> Result<PublicSettings, String> {
     storage::load_settings(&app).map(|s| s.public_view())
@@ -53,6 +57,13 @@ pub(crate) fn save_settings(app: AppHandle, settings: Settings) -> Result<Public
 pub(crate) fn clear_github_token(app: AppHandle) -> Result<PublicSettings, String> {
     let _guard = lock_settings_update()?;
     let settings = clear_github_token_settings(load_existing_settings_for_runtime(&app)?)?;
+    storage::save_settings(&app, &settings)?;
+    Ok(settings.public_view())
+}
+#[tauri::command]
+pub(crate) fn clear_ai_api_key(app: AppHandle) -> Result<PublicSettings, String> {
+    let _guard = lock_settings_update()?;
+    let settings = clear_ai_api_key_settings(load_existing_settings_for_runtime(&app)?)?;
     storage::save_settings(&app, &settings)?;
     Ok(settings.public_view())
 }

@@ -8,10 +8,12 @@ import type { ComponentProps } from "react";
 import { ReportLogs } from "./ReportLogs";
 import { ReportOverview } from "./ReportOverview";
 import { ReportResultsTable } from "./ReportResultsTable";
+import { AiAssistantPanel } from "./AiAssistantPanel";
 import { invoke } from "@tauri-apps/api/core";
 import { defaultSettings, type Settings } from "./types";
 
 export interface ReportViewProps {
+  input?: string;
   results: SearchResult[];
   logs: string[];
   dependencyGraph: DependencyGraph | null;
@@ -26,9 +28,12 @@ export interface ReportViewProps {
   onApplySmartSuggestion: (suggestion: SmartSuggestion) => void;
   onRetryMissing: (packages: string[]) => void;
   onCancelPackage?: (packageName: string) => void;
+  onOpenSettings?: () => void;
 }
 
 export function ReportView({
+  input = "",
+  onOpenSettings = () => {},
   results: rawResults,
   logs,
   dependencyGraph,
@@ -67,5 +72,5 @@ export function ReportView({
   const toggleFilter = useCallback((filter: "found" | "missing" | "error") => setResultFilter((current) => current === filter ? "all" : filter), []);
   const retryFailureGroup = useCallback((label: string, packages: string[]) => { if (!searching && packages.length) { onRetryMissing(packages); onStatusChange(`已回填 ${packages.length} 个${label}包，可重新检索`); } }, [onRetryMissing, onStatusChange, searching]);
   const ReportActions = (props: ComponentProps<typeof ReportActionsBase>) => <ReportActionsBase {...props} settings={settings} />;
-  return <div className={`report-layout ${dependencyGraph ? "has-deps" : ""}`}><ReportOverview results={results} packageCount={packageCount} uniqueFoundCount={uniqueFoundCount} searching={searching} searchDuration={searchDuration} stageTimings={stageTimings} smartSuggestions={smartSuggestions} failureGroups={failureGroups} resultFilter={resultFilter} toggleFilter={toggleFilter} retryFailureGroup={retryFailureGroup} onApplySmartSuggestion={onApplySmartSuggestion} /><section className="panel report-panel"><div className="report-panel-header"><PanelHeader step="结果" title="来源验证" meta={searching ? "实时更新" : searchDuration != null ? `已完成 · ${(searchDuration / 1000).toFixed(1)}s` : "已完成"} />{results.length > 0 && <ReportActions results={results} selectedResults={selectedResults} searching={searching} packageCount={packageCount} uniqueFoundCount={uniqueFoundCount} searchDuration={searchDuration} onStatusChange={onStatusChange} onRetryMissing={onRetryMissing} />}</div><ReportResultsTable results={results} searching={searching} resultFilter={resultFilter} setResultFilter={setResultFilter} selectedResults={selectedResults} setSelectedResults={setSelectedResults} onStatusChange={onStatusChange} onCancelPackage={onCancelPackage} onRetryMissing={onRetryMissing} /></section>{dependencyGraph && <section className="panel dependency-panel"><PanelHeader step="扩展" title="依赖关系智能分析" meta={`共构建 ${dependencyGraph.summary.totalNodes} 个包节点，${dependencyGraph.summary.totalEdges} 条依赖链路`} /><div className="dependency-content-wrapper"><div className="tab-header"><button className={`tab-btn ${activeTab === "graph" ? "active" : ""}`} onClick={() => setActiveTab("graph")}>依赖关系图谱<span className="kbd-hint">Alt+1</span></button><button className={`tab-btn ${activeTab === "list" ? "active" : ""}`} onClick={() => setActiveTab("list")}>依赖清单列表<span className="kbd-hint">Alt+2</span></button></div>{activeTab === "graph" ? <DependencyGraphView graph={dependencyGraph} /> : <DependencyListView graph={dependencyGraph} />}</div></section>}<ReportLogs logs={logs} searching={searching} onClearLogs={onClearLogs} onStatusChange={onStatusChange} /></div>;
+  return <div className={`report-layout ${dependencyGraph ? "has-deps" : ""}`}><ReportOverview results={results} packageCount={packageCount} uniqueFoundCount={uniqueFoundCount} searching={searching} searchDuration={searchDuration} stageTimings={stageTimings} smartSuggestions={smartSuggestions} failureGroups={failureGroups} resultFilter={resultFilter} toggleFilter={toggleFilter} retryFailureGroup={retryFailureGroup} onApplySmartSuggestion={onApplySmartSuggestion} /><section className="panel report-panel"><div className="report-panel-header"><PanelHeader step="结果" title="来源验证" meta={searching ? "实时更新" : searchDuration != null ? `已完成 · ${(searchDuration / 1000).toFixed(1)}s` : "已完成"} />{results.length > 0 && <ReportActions results={results} selectedResults={selectedResults} searching={searching} packageCount={packageCount} uniqueFoundCount={uniqueFoundCount} searchDuration={searchDuration} onStatusChange={onStatusChange} onRetryMissing={onRetryMissing} />}</div><ReportResultsTable results={results} searching={searching} resultFilter={resultFilter} setResultFilter={setResultFilter} selectedResults={selectedResults} setSelectedResults={setSelectedResults} onStatusChange={onStatusChange} onCancelPackage={onCancelPackage} onRetryMissing={onRetryMissing} /></section>{dependencyGraph && <section className="panel dependency-panel"><PanelHeader step="扩展" title="依赖关系智能分析" meta={`共构建 ${dependencyGraph.summary.totalNodes} 个包节点，${dependencyGraph.summary.totalEdges} 条依赖链路`} /><div className="dependency-content-wrapper"><div className="tab-header"><button className={`tab-btn ${activeTab === "graph" ? "active" : ""}`} onClick={() => setActiveTab("graph")}>依赖关系图谱<span className="kbd-hint">Alt+1</span></button><button className={`tab-btn ${activeTab === "list" ? "active" : ""}`} onClick={() => setActiveTab("list")}>依赖清单列表<span className="kbd-hint">Alt+2</span></button></div>{activeTab === "graph" ? <DependencyGraphView graph={dependencyGraph} /> : <DependencyListView graph={dependencyGraph} />}</div></section>}<AiAssistantPanel input={input} results={results} logs={logs} enabled={settings.aiEnabled} onStatusChange={onStatusChange} onOpenSettings={onOpenSettings} /><ReportLogs logs={logs} searching={searching} onClearLogs={onClearLogs} onStatusChange={onStatusChange} /></div>;
 }

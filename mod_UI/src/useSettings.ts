@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import {
   formatError, githubTokenTextAllowed, settingsFieldLabel,
   settingsValueTooLargeOrUnsafe, sanitizePublicSettings,
+  MAX_AI_KEY_CHARS, MAX_AI_MODEL_CHARS,
   MAX_RESULT_FIELD_CHARS, MAX_TOKEN_CHARS,
   type PublicSettings,
 } from "./utils";
@@ -24,6 +25,10 @@ type SettingsPersistOverrides = Partial<
     | "cranMirror"
     | "rLibPath"
     | "pinnedMethods"
+    | "aiEnabled"
+    | "aiEndpoint"
+    | "aiModel"
+    | "aiApiKey"
   >
 >;
 
@@ -62,6 +67,11 @@ export function settingsFromPublicSettings(publicSettings: PublicSettings): Sett
     pinnedMethods: publicSettings.pinnedMethods,
     pipIndex: publicSettings.pipIndex,
     condaChannels: publicSettings.condaChannels,
+    // AI 密钥是只写字段，后端不回传明文；是否已配置由 aiKeyConfigured 单独表达。
+    aiEnabled: publicSettings.aiEnabled,
+    aiEndpoint: publicSettings.aiEndpoint,
+    aiModel: publicSettings.aiModel,
+    aiApiKey: "",
   };
 }
 
@@ -69,6 +79,7 @@ export function useSettings(setStatus: SetStatus) {
   const [settings, setSettings] = useState<Settings>(defaultSettings);
   const [showToken, setShowToken] = useState(false);
   const [tokenConfigured, setTokenConfigured] = useState(false);
+  const [aiKeyConfigured, setAiKeyConfigured] = useState(false);
   const [settingsBusy, setSettingsBusy] = useState(false);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const latestSettingsRef = useRef(defaultSettings);
@@ -106,6 +117,7 @@ export function useSettings(setStatus: SetStatus) {
           ...userOverridesRef.current,
         });
         setTokenConfigured(clean.githubTokenConfigured);
+        setAiKeyConfigured(clean.aiKeyConfigured);
         setSettingsLoaded(true);
       })
       .catch((error) => {
@@ -157,18 +169,28 @@ export function useSettings(setStatus: SetStatus) {
   }
 
   function acceptSettingValue(
-    field: keyof Pick<Settings, "proxy" | "githubToken" | "cranMirror" | "rLibPath">,
+    field: keyof Pick<
+      Settings,
+      "proxy" | "githubToken" | "cranMirror" | "rLibPath" | "aiEndpoint" | "aiModel" | "aiApiKey"
+    >,
     value: string,
   ) {
-    const nextValue = field === "proxy" || field === "rLibPath" ? value : value.trim();
+    const keepAsTyped = field === "proxy" || field === "rLibPath";
+    const nextValue = keepAsTyped ? value : value.trim();
     const label = settingsFieldLabel(field);
-    const limit = field === "githubToken" ? MAX_TOKEN_CHARS : MAX_RESULT_FIELD_CHARS;
+    const limit = field === "githubToken"
+      ? MAX_TOKEN_CHARS
+      : field === "aiApiKey" ? MAX_AI_KEY_CHARS : field === "aiModel" ? MAX_AI_MODEL_CHARS : MAX_RESULT_FIELD_CHARS;
     if (settingsValueTooLargeOrUnsafe(nextValue, limit)) {
       setStatus(`${label}包含非法字符或长度过长，最多允许 ${limit} 字节`);
       return false;
     }
     if (field === "githubToken" && !githubTokenTextAllowed(nextValue)) {
       setStatus("GitHub Token 仅允许可见 ASCII 字符，不能包含空白字符");
+      return false;
+    }
+    if (field === "aiApiKey" && !githubTokenTextAllowed(nextValue)) {
+      setStatus("AI 密钥仅允许可见 ASCII 字符，不能包含空白字符");
       return false;
     }
     updateSettingsFromUser((current) => ({ ...current, [field]: nextValue }));
@@ -186,12 +208,16 @@ export function useSettings(setStatus: SetStatus) {
     const settingsSnapshot = {
       ...(overrides ? { ...latestSettingsRef.current, ...overrides } : latestSettingsRef.current),
       rLibPath: (overrides?.rLibPath ?? latestSettingsRef.current.rLibPath).trim(),
+      aiEndpoint: (overrides?.aiEndpoint ?? latestSettingsRef.current.aiEndpoint).trim(),
+      aiModel: (overrides?.aiModel ?? latestSettingsRef.current.aiModel).trim(),
+      aiApiKey: (overrides?.aiApiKey ?? latestSettingsRef.current.aiApiKey).trim(),
     };
     try {
       const publicSettings = sanitizePublicSettings(
         await invoke<PublicSettings>("save_settings", { settings: settingsSnapshot }),
       );
       setTokenConfigured(publicSettings.githubTokenConfigured);
+      setAiKeyConfigured(publicSettings.aiKeyConfigured);
       // 保存成功后，挂载时发出的 load_settings 快照即成为陈旧数据。
       settingsSavedRef.current = true;
       if (actionSeq !== settingsActionSeq.current) {
@@ -240,14 +266,41 @@ export function useSettings(setStatus: SetStatus) {
     }
   }
 
+  async function clearSavedAiKey() {
+    if (!beginSettingsOperation()) return;
+    const actionSeq = settingsActionSeq.current + 1;
+    settingsActionSeq.current = actionSeq;
+    try {
+      const publicSettings = sanitizePublicSettings(
+        await invoke<PublicSettings>("clear_ai_api_key"),
+      );
+      setAiKeyConfigured(false);
+      if (actionSeq !== settingsActionSeq.current) {
+        setStatus("已清除保存的 AI 密钥；界面保留了新的修改");
+        return;
+      }
+      applySettings(settingsFromPublicSettings(publicSettings));
+      setStatus("已清除保存的 AI 密钥");
+    } catch (error) {
+      setStatus(
+        actionSeq === settingsActionSeq.current
+          ? `AI 密钥清除失败: ${formatError(error)}`
+          : `AI 密钥清除失败，当前修改未受影响: ${formatError(error)}`,
+      );
+    } finally {
+      endSettingsOperation();
+    }
+  }
+
   return {
     settings, setSettings,
     showToken, setShowToken,
-    tokenConfigured, settingsBusy, settingsLoaded,
+    tokenConfigured, aiKeyConfigured, settingsBusy, settingsLoaded,
     updateSettingsFromUser,
     replaceSettingsFromUser,
     acceptSettingValue,
     persistSettings,
     clearSavedToken,
+    clearSavedAiKey,
   };
 }

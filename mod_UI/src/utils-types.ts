@@ -53,6 +53,10 @@ export interface PublicSettings {
   pinnedMethods: Method[];
   pipIndex: string;
   condaChannels: string[];
+  aiEnabled: boolean;
+  aiEndpoint: string;
+  aiModel: string;
+  aiKeyConfigured: boolean;
 }
 export interface HistoryRecord {
   id: string;
@@ -109,5 +113,9 @@ export const BROWSER_SEARCH_CONFIRM_THRESHOLD = 10;
 export const MAX_SEARCH_TABS = 30;
 export const MAX_SCRIPT_CHARS = 1_000_000;
 export const MAX_TOKEN_CHARS = 512;
+export const MAX_AI_KEY_CHARS = 1024;
+export const MAX_AI_MODEL_CHARS = 200;
+export const DEFAULT_AI_ENDPOINT = "http://127.0.0.1:7864/v1";
+export const DEFAULT_AI_MODEL = "hy3";
 export const MAX_HISTORY_RECORDS = 10000;
 export const HISTORY_LOAD_WAIT_TIMEOUT_MS = 5_000;

@@ -1,3 +1,5 @@
+mod ai_client;
+mod commands_ai;
 mod commands_browser;
 mod commands_cache;
 mod commands_diagnostics;
@@ -75,7 +77,11 @@ pub fn run() {
             commands_diagnostics::fetch_reverse_dependencies,
             commands_diagnostics::inspect_updater_config,
             commands_cache::load_cached_results,
-            commands_cache::rate_cache_result
+            commands_cache::rate_cache_result,
+            commands_ai::ai_test_connection,
+            commands_ai::ai_chat,
+            commands_ai::ai_analyze_search,
+            commands_settings_runtime::clear_ai_api_key
         ])
         .run(tauri::generate_context!())
         .expect("启动 Tauri 应用失败");

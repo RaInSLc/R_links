@@ -8,6 +8,7 @@ import { SettingsStrategyPanel } from "./SettingsStrategyPanel";
 import { InputRulesPanel } from "./InputRulesPanel";
 import { SettingsAppearancePanel } from "./SettingsAppearancePanel";
 import { SettingsBackupPanel } from "./SettingsBackupPanel";
+import { AiSettingsPanel } from "./AiSettingsPanel";
 
 export interface SettingsViewProps {
   settings: Settings; tokenConfigured: boolean; showToken: boolean; settingsBusy: boolean; currentTheme: string; currentFont: string;
@@ -46,12 +47,18 @@ export interface SettingsViewProps {
   onReplaceInputRules: (value: InputRules) => void;
   onSaveInputRules: () => void;
   inputRulesBusy: boolean;
+  aiKeyConfigured: boolean;
+  onAiEnabledChange: (value: boolean) => void;
+  onAiEndpointChange: (value: string) => void;
+  onAiModelChange: (value: string) => void;
+  onAiApiKeyChange: (value: string) => void;
+  onClearAiKey: () => void;
   onStatusChange: (status: string) => void;
 }
 
-type MenuKey = "network" | "strategy" | "cache" | "input" | "appearance" | "backup";
+type MenuKey = "network" | "ai" | "strategy" | "cache" | "input" | "appearance" | "backup";
 const menus: Array<{ key: MenuKey; label: string; meta: string }> = [
-  { key: "network", label: "网络连接", meta: "代理、Token、CRAN 镜像" }, { key: "strategy", label: "检索策略", meta: "安装默认值、依赖图" }, { key: "cache", label: "缓存", meta: "包结果缓存、诊断" }, { key: "input", label: "输入过滤", meta: "分隔、注释、排除规则" }, { key: "appearance", label: "界面与系统", meta: "主题、字号、更新" }, { key: "backup", label: "配置备份", meta: "导出、导入、恢复" },
+  { key: "network", label: "网络连接", meta: "代理、Token、CRAN 镜像" }, { key: "ai", label: "AI 助手", meta: "接口、模型、密钥" }, { key: "strategy", label: "检索策略", meta: "安装默认值、依赖图" }, { key: "cache", label: "缓存", meta: "包结果缓存、诊断" }, { key: "input", label: "输入过滤", meta: "分隔、注释、排除规则" }, { key: "appearance", label: "界面与系统", meta: "主题、字号、更新" }, { key: "backup", label: "配置备份", meta: "导出、导入、恢复" },
 ];
 
 export function SettingsView(props: SettingsViewProps) {
@@ -111,6 +118,6 @@ export function SettingsView(props: SettingsViewProps) {
     } catch (error) { props.onStatusChange(`缓存导出失败：${String(error instanceof Error ? error.message : error)}`); } finally { setCacheBusy(false); }
   };
   const importCache = async (event: ChangeEvent<HTMLInputElement>) => { const file = event.target.files?.[0]; event.target.value = ""; if (!file) return; setCacheBusy(true); try { const count = await invoke<number>("import_package_cache", { content: await file.text() }); const entries = await invoke<PackageCacheEntry[]>("load_package_cache"); setCacheEntries(entries); props.onStatusChange(`已合并 ${count} 条缓存记录，当前共 ${entries.length} 条`); } catch (error) { props.onStatusChange(`缓存导入失败（${file.name}）：${String(error instanceof Error ? error.message : error)}`); } finally { setCacheBusy(false); } };
-  const body = activeMenu === "network" ? <SettingsNetworkPanel {...props} speedTesting={speedTesting} speedResults={speedResults} networkDiagnostics={networkDiagnostics} diagnosticsBusy={diagnosticsBusy} onTestSpeed={() => void testSpeed()} onTestNetwork={() => void testNetwork()} /> : activeMenu === "strategy" ? <SettingsStrategyPanel {...props} /> : activeMenu === "input" ? <InputRulesPanel {...props} /> : activeMenu === "appearance" ? <SettingsAppearancePanel {...props} /> : activeMenu === "backup" ? <SettingsBackupPanel {...props} /> : <CacheSettingsPanel settings={props.settings} cacheEntries={cacheEntries} cacheBusy={cacheBusy} toolchainBusy={toolchainBusy} toolchainChecks={toolchainChecks} onLoadCache={() => void loadCache()} onClearInvalidated={() => void clearInvalidated()} onExportCache={() => void exportCache()} onImportCache={(event) => void importCache(event)} onDeleteCacheEntry={(entry) => void deleteCache(entry)} onCheckToolchain={() => void checkToolchain()} onUseCacheChange={props.onUseCacheChange} onMaxCacheEntriesChange={props.onMaxCacheEntriesChange} onClearCache={props.onClearCache} onExportDiagnostics={props.onExportDiagnostics} />;
+  const body = activeMenu === "network" ? <SettingsNetworkPanel {...props} speedTesting={speedTesting} speedResults={speedResults} networkDiagnostics={networkDiagnostics} diagnosticsBusy={diagnosticsBusy} onTestSpeed={() => void testSpeed()} onTestNetwork={() => void testNetwork()} /> : activeMenu === "ai" ? <AiSettingsPanel {...props} /> : activeMenu === "strategy" ? <SettingsStrategyPanel {...props} /> : activeMenu === "input" ? <InputRulesPanel {...props} /> : activeMenu === "appearance" ? <SettingsAppearancePanel {...props} /> : activeMenu === "backup" ? <SettingsBackupPanel {...props} /> : <CacheSettingsPanel settings={props.settings} cacheEntries={cacheEntries} cacheBusy={cacheBusy} toolchainBusy={toolchainBusy} toolchainChecks={toolchainChecks} onLoadCache={() => void loadCache()} onClearInvalidated={() => void clearInvalidated()} onExportCache={() => void exportCache()} onImportCache={(event) => void importCache(event)} onDeleteCacheEntry={(entry) => void deleteCache(entry)} onCheckToolchain={() => void checkToolchain()} onUseCacheChange={props.onUseCacheChange} onMaxCacheEntriesChange={props.onMaxCacheEntriesChange} onClearCache={props.onClearCache} onExportDiagnostics={props.onExportDiagnostics} />;
   return <div className="settings-shell"><aside className="settings-menu" aria-label="设置分类菜单">{menus.map((item) => <button key={item.key} type="button" className={activeMenu === item.key ? "active" : ""} aria-pressed={activeMenu === item.key} onClick={() => setActiveMenu(item.key)}><strong>{item.label}</strong><small>{item.meta}</small></button>)}</aside><div className="settings-layout">{body}</div></div>;
 }

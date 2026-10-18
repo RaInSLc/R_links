@@ -30,6 +30,22 @@ pub struct Settings {
     pub pip_index: String,
     #[serde(default = "default_conda_channels")]
     pub conda_channels: Vec<String>,
+    #[serde(default)]
+    pub ai_enabled: bool,
+    #[serde(default = "default_ai_endpoint")]
+    pub ai_endpoint: String,
+    #[serde(default = "default_ai_model")]
+    pub ai_model: String,
+    #[serde(default)]
+    pub ai_api_key: String,
+}
+
+pub fn default_ai_endpoint() -> String {
+    crate::ai_client::DEFAULT_AI_ENDPOINT.to_string()
+}
+
+pub fn default_ai_model() -> String {
+    "hy3".to_string()
 }
 
 fn default_pip_index() -> String {
@@ -62,6 +78,10 @@ pub struct PublicSettings {
     pub pinned_methods: Vec<String>,
     pub pip_index: String,
     pub conda_channels: Vec<String>,
+    pub ai_enabled: bool,
+    pub ai_endpoint: String,
+    pub ai_model: String,
+    pub ai_key_configured: bool,
 }
 
 fn default_pinned_methods() -> Vec<String> {
@@ -94,6 +114,10 @@ impl Default for Settings {
             pinned_methods: default_pinned_methods(),
             pip_index: default_pip_index(),
             conda_channels: default_conda_channels(),
+            ai_enabled: false,
+            ai_endpoint: default_ai_endpoint(),
+            ai_model: default_ai_model(),
+            ai_api_key: String::new(),
         }
     }
 }
@@ -127,6 +151,10 @@ impl Settings {
                 .filter(|v| !v.is_empty())
                 .take(20)
                 .collect(),
+            ai_enabled: self.ai_enabled,
+            ai_endpoint: crate::ai_client::normalize_ai_endpoint(&self.ai_endpoint)?,
+            ai_model: crate::ai_client::validate_ai_model(&self.ai_model)?,
+            ai_api_key: crate::ai_client::validate_ai_key(&self.ai_api_key)?,
         })
     }
 
@@ -152,6 +180,10 @@ impl Settings {
             pinned_methods: self.pinned_methods.clone(),
             pip_index: self.pip_index.clone(),
             conda_channels: self.conda_channels.clone(),
+            ai_enabled: self.ai_enabled,
+            ai_endpoint: self.ai_endpoint.clone(),
+            ai_model: self.ai_model.clone(),
+            ai_key_configured: !self.ai_api_key.trim().is_empty(),
         }
     }
 
@@ -159,6 +191,9 @@ impl Settings {
         let mut normalized = self.normalized()?;
         if normalized.github_token.is_empty() {
             normalized.github_token = existing.github_token.clone();
+        }
+        if normalized.ai_api_key.is_empty() {
+            normalized.ai_api_key = existing.ai_api_key.clone();
         }
         Ok(normalized)
     }

@@ -42,6 +42,12 @@ fn default_pip_index_storage() -> String {
 fn default_conda_channels_storage() -> Vec<String> {
     vec!["conda-forge".to_string(), "bioconda".to_string()]
 }
+fn default_ai_endpoint_storage() -> String {
+    crate::models::default_ai_endpoint()
+}
+fn default_ai_model_storage() -> String {
+    crate::models::default_ai_model()
+}
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct StoredSettings {
@@ -80,6 +86,16 @@ pub(crate) struct StoredSettings {
     pip_index: String,
     #[serde(default = "default_conda_channels_storage")]
     conda_channels: Vec<String>,
+    #[serde(default)]
+    ai_enabled: bool,
+    #[serde(default = "default_ai_endpoint_storage")]
+    ai_endpoint: String,
+    #[serde(default = "default_ai_model_storage")]
+    ai_model: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    ai_api_key: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    ai_api_key_protected: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     github_token: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -94,6 +110,11 @@ impl StoredSettings {
             self.github_token
         } else {
             secrets::unprotect_string(&self.github_token_protected)?
+        };
+        let ai_api_key = if self.ai_api_key_protected.trim().is_empty() {
+            self.ai_api_key
+        } else {
+            secrets::unprotect_string(&self.ai_api_key_protected)?
         };
         Settings {
             proxy: self.proxy,
@@ -116,6 +137,10 @@ impl StoredSettings {
             pinned_methods: self.pinned_methods,
             pip_index: self.pip_index,
             conda_channels: self.conda_channels,
+            ai_enabled: self.ai_enabled,
+            ai_endpoint: self.ai_endpoint,
+            ai_model: self.ai_model,
+            ai_api_key,
         }
         .normalized()
     }
@@ -143,6 +168,11 @@ impl StoredSettings {
             pinned_methods: s.pinned_methods,
             pip_index: s.pip_index,
             conda_channels: s.conda_channels,
+            ai_enabled: s.ai_enabled,
+            ai_endpoint: s.ai_endpoint,
+            ai_model: s.ai_model,
+            ai_api_key: String::new(),
+            ai_api_key_protected: secrets::protect_string(&s.ai_api_key)?,
         })
     }
 }
@@ -255,7 +285,10 @@ fn redact_settings_value(value: &mut serde_json::Value) {
     match value {
         serde_json::Value::Object(map) => {
             for (k, v) in map {
-                if matches!(k.as_str(), "githubToken" | "githubTokenProtected" | "proxy") {
+                if matches!(
+                    k.as_str(),
+                    "githubToken" | "githubTokenProtected" | "aiApiKey" | "aiApiKeyProtected" | "proxy"
+                ) {
                     *v = serde_json::Value::String("[redacted]".to_string())
                 } else {
                     redact_settings_value(v)

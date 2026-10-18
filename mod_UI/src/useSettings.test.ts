@@ -229,6 +229,10 @@ describe('settingsFromPublicSettings 字段映射完备性', () => {
     pinnedMethods: ['biocManager', 'github'],
     pipIndex: 'https://pypi.org/simple',
     condaChannels: ['conda-forge', 'bioconda'],
+    aiEnabled: true,
+    aiEndpoint: 'http://127.0.0.1:7864/v1',
+    aiModel: 'hy3',
+    aiKeyConfigured: true,
   };
 
   it('把 PublicSettings 的每个字段都映射进 Settings，且取值一一对应', () => {
@@ -237,7 +241,7 @@ describe('settingsFromPublicSettings 字段映射完备性', () => {
 
     // PublicSettings 除 githubTokenConfigured 外的每个字段都应原样进入 Settings。
     (Object.keys(publicSettings) as Array<keyof PublicSettings>).forEach((key) => {
-      if (key === 'githubTokenConfigured') return;
+      if (key === 'githubTokenConfigured' || key === 'aiKeyConfigured') return;
       expect((mapped as unknown as StringKeyed)[key]).toStrictEqual(
         (publicSettings as unknown as StringKeyed)[key],
       );

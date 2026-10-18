@@ -1,4 +1,7 @@
-import { MAX_RESULT_FIELD_CHARS, MAX_TOKEN_CHARS } from "./utils";
+import {
+  MAX_AI_KEY_CHARS, MAX_AI_MODEL_CHARS,
+  MAX_RESULT_FIELD_CHARS, MAX_TOKEN_CHARS,
+} from "./utils";
 import { methods, type InputRules, type Settings } from "./types";
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -58,6 +61,10 @@ export function sanitizeImportedSettings(value: unknown, current: Settings): Set
     includeLightDependencies: booleanValue(raw.includeLightDependencies, current.includeLightDependencies),
     maxDependencyNodes: numberValue(raw.maxDependencyNodes, current.maxDependencyNodes, 1, 500),
     pinnedMethods: pinnedMethods.length > 0 ? pinnedMethods : current.pinnedMethods,
+    aiEnabled: booleanValue(raw.aiEnabled, current.aiEnabled),
+    aiEndpoint: stringValue(raw.aiEndpoint, current.aiEndpoint),
+    aiModel: stringValue(raw.aiModel, current.aiModel, MAX_AI_MODEL_CHARS),
+    aiApiKey: stringValue(raw.aiApiKey, current.aiApiKey, MAX_AI_KEY_CHARS),
   };
 }
 

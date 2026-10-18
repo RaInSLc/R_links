@@ -50,9 +50,9 @@ export function AppContent() {
     openSearchTabs,
   } = search;
   const {
-    settings, showToken, setShowToken, tokenConfigured, settingsBusy,
+    settings, showToken, setShowToken, tokenConfigured, aiKeyConfigured, settingsBusy,
     updateSettingsFromUser, replaceSettingsFromUser, acceptSettingValue,
-    persistSettings, clearSavedToken,
+    persistSettings, clearSavedToken, clearSavedAiKey,
   } = settingsHook;
   const {
     history, historySearch, setHistorySearch, sanitizeHistoryList,
@@ -174,7 +174,8 @@ export function AppContent() {
     showRemoteVersion, verifyInstall, settings, smartSuggestions, script,
     scriptTooLarge: scriptValueTooLarge(script), scriptCommandCount: countScriptCommands(script), duplicateCount: countDuplicatePackages(input, inputRules),
     paused, openingSearchTabs, logs, dependencyGraph, resultSuggestions, searchDuration, stageTimings, inputRules, inputRulesBusy,
-    tokenConfigured, showToken, settingsBusy, currentTheme, currentFont, currentFontSize, checkingUpdate, updateState, updateStage, updateMessage, appVersion, updateVersion, updaterConfig,
+    tokenConfigured, aiKeyConfigured, showToken, settingsBusy, currentTheme, currentFont, currentFontSize,
+    checkingUpdate, updateState, updateStage, updateMessage, appVersion, updateVersion, updaterConfig,
     copyWithLineNumbers, pinnedMethods: settings.pinnedMethods, ...actions, setStatus, cancelSearchPackage, updateAndPersistSettings,
     onInputChange: actions.acceptInputValue, onPaste: actions.pasteInput, onClear: () => actions.acceptInputValue("", "manual"),
     onOpenSearchTabs: () => { void openSearchTabs(input, inputTooLarge, ecosystem, inputRules); },
@@ -187,6 +188,11 @@ export function AppContent() {
     onApplySmartSuggestion: (suggestion) => { if (suggestion.action === "enableVerify") setVerifyInstallState(true); else if (suggestion.value) actions.acceptInputValue(suggestion.value, "manual"); setStatus(`已应用智能建议：${suggestion.title}`); },
     onClearLogs: () => setLogs([]), onStatusChange: setStatus,
     onProxyChange: (value) => acceptSettingValue("proxy", value), onTokenChange: (value) => acceptSettingValue("githubToken", value), onTokenToggle: () => setShowToken((value) => !value), onClearToken: clearSavedToken,
+    onAiEnabledChange: (value) => updateAndPersistSettings((current) => ({ ...current, aiEnabled: value })),
+    onAiEndpointChange: (value) => acceptSettingValue("aiEndpoint", value),
+    onAiModelChange: (value) => acceptSettingValue("aiModel", value),
+    onAiApiKeyChange: (value) => acceptSettingValue("aiApiKey", value),
+    onClearAiKey: () => { void clearSavedAiKey(); },
     onFullSearchChange: (value) => updateAndPersistSettings((current) => ({ ...current, fullSearch: value })),
     onSearchConcurrencyChange: (value) => updateAndPersistSettings((current) => ({ ...current, searchConcurrency: value })),
     onArchiveGithubMajorGapChange: (value) => updateAndPersistSettings((current) => ({ ...current, archiveGithubMajorGap: value })),

@@ -33,6 +33,10 @@ export interface Settings {
   pinnedMethods: Method[];
   pipIndex: string;
   condaChannels: string[];
+  aiEnabled: boolean;
+  aiEndpoint: string;
+  aiModel: string;
+  aiApiKey: string;
 }
 
 export interface InputRules {
@@ -82,6 +86,10 @@ export const defaultSettings: Settings = {
   pinnedMethods: ["auto", "base", "biocManager", "github"],
   pipIndex: "https://pypi.org",
   condaChannels: ["conda-forge", "bioconda"],
+  aiEnabled: false,
+  aiEndpoint: "http://127.0.0.1:7864/v1",
+  aiModel: "hy3",
+  aiApiKey: "",
 };
 
 export const defaultInputRules: InputRules = {
