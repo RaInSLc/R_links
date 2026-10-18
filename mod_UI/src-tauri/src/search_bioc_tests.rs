@@ -12,10 +12,12 @@ mod tests {
         let timed_out = AtomicBool::new(false);
         let settings = Settings::default();
         let client = build_client(&settings).unwrap();
+        let round_text = RoundTextCache::new();
         let mut context = SearchContext {
             log_emitter: None,
             client: &client,
             settings: &settings,
+            round_text: &round_text,
             cancelled: &cancelled,
             budget: &budget,
             deadline: Instant::now() + Duration::from_secs(10),
@@ -53,10 +55,12 @@ mod tests {
         let settings = Settings::default();
         let client = build_client(&settings).unwrap();
 
+        let round_text = RoundTextCache::new();
         let mut context = SearchContext {
             log_emitter: None,
             client: &client,
             settings: &settings,
+            round_text: &round_text,
             cancelled: &cancelled,
             budget: &budget,
             deadline: Instant::now() + Duration::from_secs(10),
@@ -109,10 +113,12 @@ mod tests {
         let settings = Settings::default();
         let client = build_client(&settings).unwrap();
 
+        let round_text = RoundTextCache::new();
         let mut context = SearchContext {
             log_emitter: None,
             client: &client,
             settings: &settings,
+            round_text: &round_text,
             cancelled: &cancelled,
             budget: &budget,
             deadline: Instant::now() + Duration::from_secs(10),

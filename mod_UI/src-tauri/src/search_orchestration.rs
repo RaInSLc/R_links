@@ -77,6 +77,7 @@ pub async fn search_packages(
     let search_stage_start = Instant::now();
     let mut processed = 0usize;
     let cache_index = index_cache(&cache);
+    let round_text = RoundTextCache::new();
 
     while processed < packages.len() {
         while state.is_paused(run_id)
@@ -216,6 +217,7 @@ pub async fn search_packages(
                 let cancelled_ref = cancelled;
                 let budget_ref = &budget;
                 let timed_out_ref = &timed_out;
+                let round_text_ref = &round_text;
                 async move {
                     let mut task_logs = Vec::new();
                     let mut task_results = Vec::new();
@@ -235,6 +237,7 @@ pub async fn search_packages(
                         log_emitter: None,
                         client: client_ref,
                         settings: settings_ref,
+                        round_text: round_text_ref,
                         cancelled: cancelled_ref,
                         budget: budget_ref,
                         deadline,
@@ -411,7 +414,6 @@ fn deduplicate_search_inputs(packages: Vec<PackageInput>) -> Vec<PackageInput> {
 #[cfg(test)]
 mod deduplication_tests {
     use super::{deduplicate_search_inputs, source_hint_matches_cache};
-    use crate::models::PackageCacheEntry;
     use crate::models::PackageInput;
 
     fn package(name: &str, version: &str, source: Option<&str>) -> PackageInput {

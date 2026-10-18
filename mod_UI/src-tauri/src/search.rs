@@ -56,6 +56,9 @@ mod search_bioc_tests;
 #[path = "search_cran_tests.rs"]
 mod search_cran_tests;
 #[cfg(test)]
+#[path = "search_r_forge_tests.rs"]
+mod search_r_forge_tests;
+#[cfg(test)]
 #[path = "search_tests_1.rs"]
 mod search_tests_1;
 #[cfg(test)]

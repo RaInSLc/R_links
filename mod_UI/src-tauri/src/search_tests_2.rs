@@ -3,7 +3,6 @@ use super::*;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::logic::parse_input_line;
     use crate::search_sanitize::{MAX_SEARCH_LOG_CHARS, SEARCH_LOG_EMPTY_MESSAGE};
 
     #[tokio::test]
@@ -17,10 +16,12 @@ mod tests {
             ..Default::default()
         };
         let client = build_client(&settings).unwrap();
+        let round_text = RoundTextCache::new();
         let mut context = SearchContext {
             log_emitter: None,
             client: &client,
             settings: &settings,
+            round_text: &round_text,
             cancelled: &cancelled,
             budget: &budget,
             deadline: Instant::now() + Duration::from_secs(10),
@@ -50,43 +51,6 @@ mod tests {
         MOCK_GET_TEXT.with(|mock| *mock.borrow_mut() = None);
         assert_eq!(results.iter().filter(|result| result.found).count(), 1);
         assert_eq!(results[0].source, "cran");
-    }
-    #[tokio::test]
-    async fn r_forge_page_only_queries_r_forge_and_returns_its_version() {
-        let mut logs = Vec::new();
-        let cancelled = AtomicBool::new(false);
-        let budget = RequestBudget::new(20);
-        let timed_out = AtomicBool::new(false);
-        let settings = Settings {
-            full_search: true,
-            ..Default::default()
-        };
-        let client = build_client(&settings).unwrap();
-        let mut context = SearchContext {
-            log_emitter: None,
-            client: &client,
-            settings: &settings,
-            cancelled: &cancelled,
-            budget: &budget,
-            deadline: Instant::now() + Duration::from_secs(10),
-            timed_out: &timed_out,
-            logs: &mut logs,
-            result_limit_reached: false,
-            github_rate_limited: false,
-        };
-        let package = parse_input_line("https://rdrr.io/rforge/gradientForest/").unwrap();
-        MOCK_GET_TEXT.with(|mock| {
-            *mock.borrow_mut() = Some(Box::new(|url| {
-                assert_eq!(url, R_FORGE_PACKAGES_URL);
-                Ok(Some("Package: gradientForest\nVersion: 0.1-37\n\n".into()))
-            }));
-        });
-        let mut results = Vec::new();
-        search_one_package(&mut context, &mut results, &package, 0, 1).await;
-        MOCK_GET_TEXT.with(|mock| *mock.borrow_mut() = None);
-        assert_eq!(results.len(), 1);
-        assert_eq!(results[0].source, "r-forge");
-        assert_eq!(results[0].latest_version, "0.1-37");
     }
     #[test]
     fn downgrades_untrusted_progress_results_before_emit() {
@@ -307,10 +271,12 @@ mod tests {
         let settings = Settings::default();
         let client = build_client(&settings).unwrap();
 
+        let round_text = RoundTextCache::new();
         let mut context = SearchContext {
             log_emitter: None,
             client: &client,
             settings: &settings,
+            round_text: &round_text,
             cancelled: &cancelled,
             budget: &budget,
             deadline: Instant::now() + Duration::from_secs(10),
@@ -334,10 +300,12 @@ mod tests {
         let settings = Settings::default();
         let client = build_client(&settings).unwrap();
 
+        let round_text = RoundTextCache::new();
         let mut context = SearchContext {
             log_emitter: None,
             client: &client,
             settings: &settings,
+            round_text: &round_text,
             cancelled: &cancelled,
             budget: &budget,
             deadline: Instant::now() + Duration::from_secs(10),
@@ -385,10 +353,12 @@ mod tests {
         let settings = Settings::default();
         let client = build_client(&settings).unwrap();
 
+        let round_text = RoundTextCache::new();
         let mut context = SearchContext {
             log_emitter: None,
             client: &client,
             settings: &settings,
+            round_text: &round_text,
             cancelled: &cancelled,
             budget: &budget,
             deadline: Instant::now() + Duration::from_secs(10),
@@ -443,10 +413,12 @@ mod tests {
         let settings = Settings::default();
         let client = build_client(&settings).unwrap();
 
+        let round_text = RoundTextCache::new();
         let mut context = SearchContext {
             log_emitter: None,
             client: &client,
             settings: &settings,
+            round_text: &round_text,
             cancelled: &cancelled,
             budget: &budget,
             deadline: Instant::now() + Duration::from_secs(10),

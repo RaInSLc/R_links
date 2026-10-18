@@ -174,10 +174,26 @@ impl RequestBudget {
     }
 }
 
+/// 单个检索轮次内共享的只读文本缓存。
+/// 仅用于与包名、版本和鉴权无关的静态索引（当前为 R-Forge `PACKAGES`），
+/// 避免同一轮次内多个包重复下载同一份大索引。
+pub(crate) struct RoundTextCache {
+    pub(crate) r_forge_index: Arc<tokio::sync::OnceCell<String>>,
+}
+
+impl RoundTextCache {
+    pub(crate) fn new() -> Self {
+        Self {
+            r_forge_index: Arc::new(tokio::sync::OnceCell::new()),
+        }
+    }
+}
+
 pub(crate) struct SearchContext<'a> {
     pub(crate) log_emitter: Option<(&'a AppHandle, u64)>,
     pub(crate) client: &'a Client,
     pub(crate) settings: &'a Settings,
+    pub(crate) round_text: &'a RoundTextCache,
     pub(crate) cancelled: &'a AtomicBool,
     pub(crate) budget: &'a RequestBudget,
     pub(crate) deadline: Instant,

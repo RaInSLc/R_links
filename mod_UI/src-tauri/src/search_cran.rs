@@ -121,25 +121,45 @@ pub(crate) async fn search_r_forge(
     context: &mut SearchContext<'_>,
     package: &PackageInput,
 ) -> Result<Option<SearchResult>, String> {
-    let text = get_text(context, R_FORGE_PACKAGES_URL).await?;
-    if let Some(content) = text {
-        if let Some(version) = find_package_in_r_forge_dcf(&content, &package.name) {
-            if !package.version.is_empty() && !version_compatible(&version, &package.version) {
-                context.log(&format!(
-                    "R-Forge 当前版本 {version} 不满足请求 {}",
-                    package.version
-                ));
-                return Ok(None);
+    // R-Forge 的 PACKAGES 索引与包名、版本、鉴权均无关；同一检索轮次内
+    // 多个包回退到 R-Forge 时只应成功下载一次。失败不写入缓存，
+    // 由调用方按既有自动重试逻辑再次尝试。
+    let index_cell = context.round_text.r_forge_index.clone();
+    let index = match index_cell
+        .get_or_try_init(|| async {
+            match get_text(context, R_FORGE_PACKAGES_URL).await {
+                Ok(Some(text)) => Ok(text),
+                // 索引不存在或轮次已停止时返回空内容，保持“未找到”而不是错误的既有语义。
+                Ok(None) => Ok(String::new()),
+                Err(error) => Err(error),
             }
-            context.log(&format!("R-Forge 命中版本 {version}"));
-            return Ok(Some(found_result(
-                package,
-                &version,
-                R_FORGE_REPOS_URL,
-                &package.name,
-                "r-forge",
-            )));
+        })
+        .await
+    {
+        Ok(index) => index,
+        Err(error) => {
+            if !context.should_stop() {
+                context.log(&format!("R-Forge 索引获取失败: {error}"));
+            }
+            return Err(error);
         }
+    };
+    if let Some(version) = find_package_in_r_forge_dcf(index, &package.name) {
+        if !package.version.is_empty() && !version_compatible(&version, &package.version) {
+            context.log(&format!(
+                "R-Forge 当前版本 {version} 不满足请求 {}",
+                package.version
+            ));
+            return Ok(None);
+        }
+        context.log(&format!("R-Forge 命中版本 {version}"));
+        return Ok(Some(found_result(
+            package,
+            &version,
+            R_FORGE_REPOS_URL,
+            &package.name,
+            "r-forge",
+        )));
     }
     Ok(None)
 }

@@ -248,10 +248,12 @@ mod retry_tests {
         let budget = RequestBudget::new(2);
         let timed_out = AtomicBool::new(false);
         let mut logs = Vec::new();
+        let round_text = RoundTextCache::new();
         let mut context = SearchContext {
             log_emitter: None,
             client: &client,
             settings: &settings,
+            round_text: &round_text,
             cancelled: &cancelled,
             budget: &budget,
             deadline: Instant::now() + Duration::from_secs(5),
