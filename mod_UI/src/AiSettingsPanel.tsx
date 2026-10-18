@@ -68,7 +68,7 @@ export function AiSettingsPanel({
       />
       <label className="field">
         <span>接口地址</span>
-        <small>例如 http://127.0.0.1:7864/v1；远端地址必须使用 HTTPS</small>
+        <small>例如 http://127.0.0.1:7864/v1；HTTP/HTTPS 由你按服务环境选择</small>
         <input
           value={settings.aiEndpoint}
           maxLength={MAX_RESULT_FIELD_CHARS}

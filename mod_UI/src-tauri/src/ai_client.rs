@@ -48,7 +48,7 @@ pub struct AiConnectionResult {
 
 /// 规范化 OpenAI 兼容接口地址，返回用于拼接 `/models` 与 `/chat/completions` 的基地址。
 ///
-/// 仅允许 http/https；远程主机强制 HTTPS，回环地址允许 HTTP，便于本地模型服务。
+/// 仅允许 http/https；HTTP 由用户自行选择，便于内网模型服务和本地模型服务。
 /// 不保留查询参数、片段或凭据，避免密钥出现在日志或错误信息中。
 pub(crate) fn normalize_ai_endpoint(value: &str) -> Result<String, String> {
     let trimmed = value.trim();
@@ -74,9 +74,6 @@ pub(crate) fn normalize_ai_endpoint(value: &str) -> Result<String, String> {
         return Err("AI 接口地址不允许包含查询参数或片段".to_string());
     }
     let host = parsed.host_str().ok_or_else(|| "AI 接口地址缺少主机名".to_string())?;
-    if parsed.scheme() == "http" && !is_loopback_host(host) {
-        return Err("非本机 AI 接口必须使用 https，避免密钥明文传输".to_string());
-    }
     let mut path = parsed.path().trim_end_matches('/').to_string();
     if path.ends_with("/chat/completions") {
         path.truncate(path.len() - "/chat/completions".len());
@@ -90,10 +87,6 @@ pub(crate) fn normalize_ai_endpoint(value: &str) -> Result<String, String> {
     }
     let port = parsed.port().map(|value| format!(":{value}")).unwrap_or_default();
     Ok(format!("{}://{}{}{}", parsed.scheme(), host, port, base_path))
-}
-
-fn is_loopback_host(host: &str) -> bool {
-    matches!(host, "localhost" | "127.0.0.1" | "::1" | "[::1]")
 }
 
 pub(crate) fn validate_ai_key(value: &str) -> Result<String, String> {
@@ -418,7 +411,10 @@ mod tests {
     fn rejects_unsafe_endpoints() {
         assert!(normalize_ai_endpoint("").is_err());
         assert!(normalize_ai_endpoint("ftp://127.0.0.1/v1").is_err());
-        assert!(normalize_ai_endpoint("http://example.com/v1").is_err());
+        assert_eq!(
+            normalize_ai_endpoint("http://10.0.0.80:7864/v1").unwrap(),
+            "http://10.0.0.80:7864/v1"
+        );
         assert!(normalize_ai_endpoint("http://user:pass@127.0.0.1/v1").is_err());
         assert!(normalize_ai_endpoint("http://127.0.0.1/v1?x=1").is_err());
         assert!(normalize_ai_endpoint("http://127.0.0.1/v1/../admin").is_err());
