@@ -152,9 +152,12 @@ pub(crate) async fn search_one_package(
         {
             attempts += 1;
             context.log(&format!(
-                "{} 检索失败，正在自动重试 ({}/{})",
+                "{} 检索失败，等待 500 毫秒后自动重试 ({}/{})",
                 loop_package.name, attempts, AUTO_RETRY_LIMIT
             ));
+            if wait_before_retry(context).await.is_err() {
+                break;
+            }
             errors.clear();
             continue;
         }
@@ -193,6 +196,16 @@ pub(crate) async fn search_one_package(
     }
 }
 
+async fn wait_before_retry(context: &SearchContext<'_>) -> Result<(), String> {
+    await_or_stop(
+        tokio::time::sleep(Duration::from_millis(500)),
+        context.cancelled,
+        context.budget,
+        context.deadline,
+    )
+    .await
+}
+
 pub(crate) fn has_found_result_for_package(results: &[SearchResult], package_name: &str) -> bool {
     results.iter().any(|result| {
         result.found
@@ -221,4 +234,50 @@ pub(crate) fn is_retryable_error(error: &str) -> bool {
     RETRYABLE_KEYWORDS
         .iter()
         .any(|keyword| lowered.contains(keyword))
+}
+
+#[cfg(test)]
+mod retry_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn retry_backoff_delays_without_consuming_budget_and_observes_stop() {
+        let settings = Settings::default();
+        let client = build_client(&settings).unwrap();
+        let cancelled = AtomicBool::new(false);
+        let budget = RequestBudget::new(2);
+        let timed_out = AtomicBool::new(false);
+        let mut logs = Vec::new();
+        let mut context = SearchContext {
+            log_emitter: None,
+            client: &client,
+            settings: &settings,
+            cancelled: &cancelled,
+            budget: &budget,
+            deadline: Instant::now() + Duration::from_secs(5),
+            timed_out: &timed_out,
+            logs: &mut logs,
+            result_limit_reached: false,
+            github_rate_limited: false,
+        };
+        let started = Instant::now();
+        wait_before_retry(&context).await.unwrap();
+        assert!(started.elapsed() >= Duration::from_millis(500));
+        assert_eq!(budget.remaining(), 2);
+
+        let cancel = async {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+            cancelled.store(true, Ordering::SeqCst);
+        };
+        let (result, ()) = tokio::join!(wait_before_retry(&context), cancel);
+        assert!(result.is_err());
+        cancelled.store(false, Ordering::SeqCst);
+        context.deadline = Instant::now();
+        assert!(wait_before_retry(&context).await.is_err());
+        context.deadline = Instant::now() + Duration::from_secs(5);
+        budget.try_acquire().unwrap();
+        budget.try_acquire().unwrap();
+        assert!(budget.try_acquire().is_err());
+        assert!(wait_before_retry(&context).await.is_err());
+    }
 }
