@@ -117,8 +117,13 @@ pub async fn search_packages(
                 );
                 continue;
             }
+            let cache_identity = if package.name.contains('/') {
+                package.name.clone()
+            } else {
+                package.name.to_ascii_lowercase()
+            };
             let cached_entry = cache_index
-                .get(&package.name)
+                .get(&cache_identity)
                 .into_iter()
                 .flatten()
                 .copied()

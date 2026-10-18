@@ -6,11 +6,11 @@ pub(crate) fn index_cache(
     let mut index: HashMap<String, Vec<&PackageCacheEntry>> = HashMap::new();
     for entry in cache.values() {
         let identity = if entry.source == "github" {
-            &entry.repository
+            entry.repository.clone()
         } else {
-            &entry.package_name
+            entry.package_name.to_ascii_lowercase()
         };
-        index.entry(identity.clone()).or_default().push(entry);
+        index.entry(identity).or_default().push(entry);
     }
     index
 }
@@ -160,6 +160,37 @@ mod index_tests {
         let index = index_cache(&cache);
         assert_eq!(index["pkg"].len(), 2);
         assert_eq!(index["owner/Scissor"][0].real_name, "Scissor");
+        assert!(!index.contains_key("owner/scissor"));
+    }
+
+    #[test]
+    fn ordinary_cache_index_is_case_insensitive_but_github_keeps_identity() {
+        let mut cache = HashMap::new();
+        for (source, package, repository) in [
+            ("cran", "Dplyr", ""),
+            ("bioc", "GSVA", ""),
+            ("github", "Scissor", "owner/Scissor"),
+        ] {
+            let entry = cache_entry_from_result(
+                &SearchResult {
+                    package: package.into(),
+                    real_name: package.into(),
+                    source: source.into(),
+                    repository: repository.into(),
+                    latest_version: "1.0".into(),
+                    found: true,
+                    ..Default::default()
+                },
+                None,
+                "1".into(),
+            );
+            cache.insert(format!("{source}:{package}"), entry);
+        }
+
+        let index = index_cache(&cache);
+        assert_eq!(index["dplyr"][0].real_name, "Dplyr");
+        assert_eq!(index["gsva"][0].real_name, "GSVA");
+        assert!(index.contains_key("owner/Scissor"));
         assert!(!index.contains_key("owner/scissor"));
     }
 }
