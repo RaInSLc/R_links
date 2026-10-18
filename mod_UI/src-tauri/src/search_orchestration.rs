@@ -33,7 +33,7 @@ pub async fn search_packages(
             exclude_keywords: Vec::new(),
         }
     };
-    let packages = parse_inputs_filtered(input, &rules)?;
+    let packages = deduplicate_search_inputs(parse_inputs_filtered(input, &rules)?);
     if packages.is_empty() {
         return Err("请输入至少一个有效的 R 包".to_string());
     }
@@ -377,4 +377,55 @@ pub async fn search_packages(
         stage_timings,
         dependency_graph,
     })
+}
+
+fn deduplicate_search_inputs(packages: Vec<PackageInput>) -> Vec<PackageInput> {
+    let mut unique = Vec::with_capacity(packages.len());
+    for package in packages {
+        let duplicate = unique.iter().any(|existing: &PackageInput| {
+            existing.name.eq_ignore_ascii_case(&package.name)
+                && existing.version == package.version
+                && existing
+                    .source_hint
+                    .as_deref()
+                    .unwrap_or_default()
+                    .eq_ignore_ascii_case(package.source_hint.as_deref().unwrap_or_default())
+        });
+        if !duplicate {
+            unique.push(package);
+        }
+    }
+    unique
+}
+
+#[cfg(test)]
+mod deduplication_tests {
+    use super::deduplicate_search_inputs;
+    use crate::models::PackageInput;
+
+    fn package(name: &str, version: &str, source: Option<&str>) -> PackageInput {
+        PackageInput {
+            raw: name.to_string(),
+            name: name.to_string(),
+            version: version.to_string(),
+            source_hint: source.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn removes_only_equivalent_search_inputs_and_keeps_first_order() {
+        let result = deduplicate_search_inputs(vec![
+            package("dplyr", "", None),
+            package("DPLYR", "", None),
+            package("dplyr", "1.0.0", None),
+            package("dplyr", "", Some("CRAN")),
+            package("ggplot2", "", None),
+        ]);
+
+        assert_eq!(result.len(), 4);
+        assert_eq!(result[0].name, "dplyr");
+        assert_eq!(result[1].version, "1.0.0");
+        assert_eq!(result[2].source_hint.as_deref(), Some("CRAN"));
+        assert_eq!(result[3].name, "ggplot2");
+    }
 }
