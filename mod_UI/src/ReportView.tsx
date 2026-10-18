@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PanelHeader } from "./components";
 import { DependencyGraphView, DependencyListView } from "./DependencyViews";
 import type { DependencyGraph, SearchResult, SmartSuggestion } from "./utils";
@@ -50,22 +50,52 @@ export function ReportView({
   onCancelPackage,
   settings = defaultSettings,
 }: ReportViewProps & { settings?: Settings }) {
-  const [generatedCommands, setGeneratedCommands] = useState<{ results: SearchResult[]; settings: Settings; commands: string[] } | null>(null);
+  const commandOptions = useMemo(() => ({
+    method: "auto" as const,
+    conditional: settings.conditional,
+    installDependencies: settings.installDependencies,
+    mirror: settings.cranMirror,
+    rLibPath: settings.rLibPath,
+    archiveGithubMajorGap: settings.archiveGithubMajorGap,
+    appendVerify: false,
+    parallelInstall: false,
+  }), [settings.archiveGithubMajorGap, settings.conditional, settings.cranMirror, settings.installDependencies, settings.rLibPath]);
+  const commandRequestKey = useMemo(() => JSON.stringify({
+    options: commandOptions,
+    showRemoteVersion: settings.showRemoteVersion,
+    results: rawResults.map((result) => ({
+      package: result.package,
+      requestedVersion: result.requestedVersion,
+      latestVersion: result.latestVersion,
+      repository: result.repository,
+      realName: result.realName,
+      source: result.source,
+      found: result.found,
+      message: result.message,
+      status: result.status,
+    })),
+  }), [commandOptions, rawResults, settings.showRemoteVersion]);
+  const commandRequestRef = useRef({ results: rawResults, options: commandOptions, showRemoteVersion: settings.showRemoteVersion });
+  const statusChangeRef = useRef(onStatusChange);
+  commandRequestRef.current = { results: rawResults, options: commandOptions, showRemoteVersion: settings.showRemoteVersion };
+  statusChangeRef.current = onStatusChange;
+  const [generatedCommands, setGeneratedCommands] = useState<{ key: string; commands: string[] } | null>(null);
   useEffect(() => {
     let active = true;
-    if (!rawResults.some((result) => result.found && !["pip", "conda"].includes(result.source))) return;
+    if (!commandRequestRef.current.results.some((result) => result.found && !["pip", "conda"].includes(result.source))) return;
+    const request = commandRequestRef.current;
     const timer = window.setTimeout(() => {
-      void invoke<string[]>("generate_result_commands", { options: { method: "auto", conditional: settings.conditional, installDependencies: settings.installDependencies, mirror: settings.cranMirror, rLibPath: settings.rLibPath, archiveGithubMajorGap: settings.archiveGithubMajorGap, appendVerify: false, parallelInstall: false }, results: rawResults, showRemoteVersion: settings.showRemoteVersion }).then((commands) => {
-        if (active && Array.isArray(commands) && commands.length === rawResults.length) setGeneratedCommands({ results: rawResults, settings, commands });
-      }).catch(() => { if (active) onStatusChange("报告安装命令生成失败，请在工作台检查输入"); });
+      void invoke<string[]>("generate_result_commands", request).then((commands) => {
+        if (active && Array.isArray(commands) && commands.length === request.results.length) setGeneratedCommands({ key: commandRequestKey, commands });
+      }).catch(() => { if (active) statusChangeRef.current("报告安装命令生成失败，请在工作台检查输入"); });
     }, 150);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [rawResults, settings, onStatusChange]);
+  }, [commandRequestKey]);
   const results = useMemo(() => rawResults.map((result, index) => {
     if (!result.found || ["pip", "conda"].includes(result.source)) return result;
-    const ready = generatedCommands?.results === rawResults && generatedCommands.settings === settings;
+    const ready = generatedCommands?.key === commandRequestKey;
     return { ...result, installCommand: ready ? generatedCommands.commands[index] : "" };
-  }), [rawResults, generatedCommands, settings]);
+  }), [commandRequestKey, generatedCommands, rawResults]);
   const [activeTab, setActiveTab] = useState<"graph" | "list">("graph"); const [resultFilter, setResultFilter] = useState<"all" | "found" | "missing" | "error">("all"); const [selectedResults, setSelectedResults] = useState(new Set<string>());
   const failureGroups = useMemo(() => ({ missing: uniquePackages(results.filter(isPlainMissingResult)), timeout: uniquePackages(results.filter((r) => !r.found && r.status === "timeout")), rateLimited: uniquePackages(results.filter((r) => !r.found && r.status === "rateLimited")), error: uniquePackages(results.filter((r) => !r.found && r.status === "error")) }), [results]);
   useEffect(() => { const onKey = (event: KeyboardEvent) => { if (event.altKey && event.key === "1") setActiveTab("graph"); if (event.altKey && event.key === "2") setActiveTab("list"); }; window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey); }, []);

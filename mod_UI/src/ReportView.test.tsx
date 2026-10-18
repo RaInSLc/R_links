@@ -44,6 +44,15 @@ describe("ReportView", () => {
     expect(calls[calls.length - 1]?.[0]).toContain('c("dplyr")');
     vi.mocked(invoke).mockReset();
   });
+  it("结果对象重新创建但内容未变时不重复生成安装命令", async () => {
+    const results: SearchResult[] = [{ package: "dplyr", requestedVersion: "", latestVersion: "1.1.0", repository: "", realName: "dplyr", source: "cran", found: true, message: "" }];
+    const { rerender } = render(<ReportView results={results} logs={[]} dependencyGraph={null} packageCount={1} uniqueFoundCount={1} smartSuggestions={[]} searching={false} searchDuration={1} onClearLogs={vi.fn()} onStatusChange={vi.fn()} onApplySmartSuggestion={vi.fn()} onRetryMissing={vi.fn()} />);
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 180)); });
+    const firstCallCount = vi.mocked(invoke).mock.calls.filter(([command]) => command === "generate_result_commands").length;
+    rerender(<ReportView results={results.map((result) => ({ ...result }))} logs={[]} dependencyGraph={null} packageCount={1} uniqueFoundCount={1} smartSuggestions={[]} searching={false} searchDuration={1} onClearLogs={vi.fn()} onStatusChange={vi.fn()} onApplySmartSuggestion={vi.fn()} onRetryMissing={vi.fn()} />);
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 180)); });
+    expect(vi.mocked(invoke).mock.calls.filter(([command]) => command === "generate_result_commands")).toHaveLength(firstCallCount);
+  });
   it("大量结果按页展示且按钮 Enter 不触发表格复制", async () => {
     const { writeText } = await import("@tauri-apps/plugin-clipboard-manager");
     const results: SearchResult[] = Array.from({ length: 205 }, (_, index) => ({ package: `pkg${String(index).padStart(3, "0")}`, requestedVersion: "", latestVersion: "", repository: "", realName: `pkg${index}`, source: "none", found: false, message: "" }));
