@@ -146,7 +146,7 @@ impl RequestBudget {
         self.remaining.load(Ordering::SeqCst)
     }
 
-    async fn acquire_host(
+    pub(crate) async fn acquire_host(
         &self,
         host: &str,
         cancelled: &AtomicBool,

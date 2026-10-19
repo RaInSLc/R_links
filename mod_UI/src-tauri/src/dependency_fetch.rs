@@ -163,6 +163,10 @@ async fn fetch_dependency_text(
     budget: &RequestBudget,
     deadline: Instant,
 ) -> Result<Option<String>, String> {
+    let parsed = url::Url::parse(url).map_err(|_| "依赖元数据 URL 无效".to_string())?;
+    let host = parsed.host_str().ok_or_else(|| "依赖元数据主机无效".to_string())?;
+    // 复用轮次内的主机限流器，许可持续到响应体读取结束。
+    let _host_permit = budget.acquire_host(host, cancelled, deadline).await?;
     budget.try_acquire()?;
     let mut resp = match await_or_stop(client.get(url).send(), cancelled, budget, deadline).await? {
         Ok(resp) => resp,
