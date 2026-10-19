@@ -122,6 +122,23 @@ pub(crate) async fn get_json(
     context: &mut SearchContext<'_>,
     url: &str,
 ) -> Result<Option<Value>, String> {
+    // R-Universe 等无鉴权 JSON 查询可在同一轮次共享；GitHub API 含鉴权头，
+    // 保持每次独立请求，避免不同凭据或权限状态发生结果串用。
+    if !should_attach_github_token(url, context.settings) {
+        if let Some(cell) = context.round_text.json_cell(url) {
+            return cell
+                .get_or_try_init(|| fetch_json(context, url))
+                .await
+                .map(|value| value.clone());
+        }
+    }
+    fetch_json(context, url).await
+}
+
+async fn fetch_json(
+    context: &mut SearchContext<'_>,
+    url: &str,
+) -> Result<Option<Value>, String> {
     #[cfg(test)]
     {
         let mock_result = MOCK_GET_JSON.with(|mock| mock.borrow_mut().as_mut().map(|f| f(url)));

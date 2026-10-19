@@ -3,6 +3,7 @@ use crate::search_sanitize::sanitize_log_message;
 use regex::Regex;
 use reqwest::{Client, RequestBuilder};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::future::Future;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -181,6 +182,7 @@ pub(crate) struct RoundTextCache {
     pub(crate) r_forge_index: Arc<tokio::sync::OnceCell<String>>,
     shared: Mutex<HashMap<String, Arc<tokio::sync::OnceCell<Option<String>>>>>,
     dependency: Mutex<HashMap<String, Arc<tokio::sync::OnceCell<Option<String>>>>>,
+    json: Mutex<HashMap<String, Arc<tokio::sync::OnceCell<Option<Value>>>>>,
 }
 
 /// 通用文本请求的轮次级条目上限。
@@ -198,6 +200,7 @@ impl RoundTextCache {
             r_forge_index: Arc::new(tokio::sync::OnceCell::new()),
             shared: Mutex::new(HashMap::new()),
             dependency: Mutex::new(HashMap::new()),
+            json: Mutex::new(HashMap::new()),
         }
     }
 
@@ -218,13 +221,21 @@ impl RoundTextCache {
     ) -> Option<Arc<tokio::sync::OnceCell<Option<String>>>> {
         shared_cell_from(&self.dependency, url, MAX_DEPENDENCY_TEXT_ENTRIES)
     }
+
+    /// 返回无鉴权 JSON 请求的轮次级共享单元；GitHub API 请求不使用此缓存。
+    pub(crate) fn json_cell(
+        &self,
+        url: &str,
+    ) -> Option<Arc<tokio::sync::OnceCell<Option<Value>>>> {
+        shared_cell_from(&self.json, url, MAX_SHARED_TEXT_ENTRIES)
+    }
 }
 
-fn shared_cell_from(
-    entries: &Mutex<HashMap<String, Arc<tokio::sync::OnceCell<Option<String>>>>>,
+fn shared_cell_from<T>(
+    entries: &Mutex<HashMap<String, Arc<tokio::sync::OnceCell<Option<T>>>>>,
     url: &str,
     limit: usize,
-) -> Option<Arc<tokio::sync::OnceCell<Option<String>>>> {
+) -> Option<Arc<tokio::sync::OnceCell<Option<T>>>> {
     let mut entries = entries.lock().unwrap_or_else(|error| error.into_inner());
     if let Some(cell) = entries.get(url) {
         return Some(cell.clone());
