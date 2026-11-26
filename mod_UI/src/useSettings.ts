@@ -23,6 +23,7 @@ type SettingsPersistOverrides = Partial<
     | "proxy"
     | "githubToken"
     | "cranMirror"
+    | "privateMirror"
     | "rLibPath"
     | "pinnedMethods"
     | "aiEnabled"
@@ -50,6 +51,7 @@ export function settingsFromPublicSettings(publicSettings: PublicSettings): Sett
     proxy: publicSettings.proxy,
     githubToken: "",
     cranMirror: publicSettings.cranMirror,
+    privateMirror: publicSettings.privateMirror,
     rLibPath: publicSettings.rLibPath,
     fullSearch: publicSettings.fullSearch,
     searchConcurrency: publicSettings.searchConcurrency,
@@ -171,7 +173,14 @@ export function useSettings(setStatus: SetStatus) {
   function acceptSettingValue(
     field: keyof Pick<
       Settings,
-      "proxy" | "githubToken" | "cranMirror" | "rLibPath" | "aiEndpoint" | "aiModel" | "aiApiKey"
+      | "proxy"
+      | "githubToken"
+      | "cranMirror"
+      | "privateMirror"
+      | "rLibPath"
+      | "aiEndpoint"
+      | "aiModel"
+      | "aiApiKey"
     >,
     value: string,
   ) {

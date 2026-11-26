@@ -1,9 +1,16 @@
 import type { SearchResult } from "./utils";
 
+/**
+ * 私有镜像默认基地址；与 Rust 侧 `DEFAULT_PRIVATE_MIRROR_BASE` 保持一致。
+ * 私有镜像是内网自建服务，使用 HTTP + 显式端口，不能套用 CRAN 镜像的强制 HTTPS 规则。
+ */
+export const DEFAULT_PRIVATE_MIRROR = "http://iyun70.com:18011/softs/Rpackages";
+
 export type View = "workspace" | "report" | "history" | "settings";
 export type Ecosystem = "r" | "r-binary" | "pip" | "conda";
 export type Method =
   | "auto"
+  | "privateMirror"
   | "devtools"
   | "remotes"
   | "github"
@@ -16,6 +23,8 @@ export interface Settings {
   proxy: string;
   githubToken: string;
   cranMirror: string;
+  /** 私有镜像基地址；仅「私有镜像」安装策略使用，允许 HTTP。 */
+  privateMirror: string;
   rLibPath: string;
   fullSearch: boolean;
   searchConcurrency: number;
@@ -69,6 +78,7 @@ export const defaultSettings: Settings = {
   proxy: "",
   githubToken: "",
   cranMirror: "https://cloud.r-project.org",
+  privateMirror: DEFAULT_PRIVATE_MIRROR,
   rLibPath: "",
   fullSearch: false,
   searchConcurrency: 6,
@@ -110,6 +120,7 @@ export const methods: Array<{
   description: string;
 }> = [
   { id: "auto", title: "智能路由", description: "根据检索结果自动选择来源" },
+  { id: "privateMirror", title: "私有镜像", description: "CRAN/Bioc/GitHub 统一走私有镜像" },
   { id: "base", title: "CRAN", description: "install.packages" },
   { id: "biocManager", title: "Bioconductor", description: "BiocManager::install" },
   { id: "github", title: "GitHub", description: "remotes::install_github" },

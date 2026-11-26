@@ -62,12 +62,25 @@ pub(crate) fn generate_script_inner(
     }
     let results = sanitize_search_results(results);
 
-    let mirror = if options.mirror.trim().is_empty() {
-        "https://cloud.r-project.org".to_string()
+    // 私有镜像策略不使用用户配置的 CRAN 镜像（脚本里已统一改写为 `{base}/cran`）：
+    // 先解析私有镜像，再决定是否校验 `options.mirror`，避免设置里遗留的非 HTTPS
+    // 镜像地址无故阻断私有镜像脚本生成。
+    // 私有镜像：路由决策与智能路由完全一致（按检索结果选来源），
+    // 差别只在于最终把 CRAN/Bioconductor/GitHub 三类地址统一改写为自建镜像。
+    let private_mirror = if requested_method == "privateMirror" {
+        Some(resolve_private_mirror_base(&options.private_mirror)?)
     } else {
-        normalize_cran_mirror_url(&options.mirror)?
+        None
+    };
+    let mirror = match private_mirror.as_deref() {
+        Some(base) => private_cran_repo(base),
+        None if options.mirror.trim().is_empty() => "https://cloud.r-project.org".to_string(),
+        None => normalize_cran_mirror_url(&options.mirror)?,
     };
     let binary_mirror = is_binary_package_mirror(&mirror);
+    let routes_by_results = matches!(requested_method, "auto" | "privateMirror");
+    // 私有镜像下所有 CRAN 请求都指向 `{base}/cran`；否则沿用用户配置的 CRAN 镜像。
+    let cran_repo = mirror.clone();
 
     let mut packages_for_verify = if options.append_verify {
         packages.clone()
@@ -80,11 +93,16 @@ pub(crate) fn generate_script_inner(
     }
 
     let mut output = Vec::new();
+    if let Some(base) = private_mirror.as_deref() {
+        output.extend(private_mirror_header(base));
+    }
     let mut installed_extended_forest = false;
     if options.parallel_install {
         output.push("options(Ncpus = parallel::detectCores())".to_string());
     }
-    if binary_mirror {
+    // RSPM 二进制镜像头部只在真正使用该镜像时输出：私有镜像策略下 repos 已被改写，
+    // 再声明 win.binary/mac.binary 会让 R 向源码镜像索取二进制包。
+    if binary_mirror && private_mirror.is_none() {
         output.push(format!(
             "# [RSPM 二进制镜像: {mirror} | 由 R 按当前平台选择预编译包]"
         ));
@@ -107,14 +125,17 @@ pub(crate) fn generate_script_inner(
             && normalize_github_repository(&package.raw).is_none()
             && package.source_hint.as_deref() != Some("r-forge");
         let is_local_archive = package.source_hint.as_deref() == Some("local");
-        if is_archive_url && !matches!(requested_method, "auto" | "devtools" | "remotes") {
-            return Err(format!(
-                "安装归档 URL 仅支持智能路由、devtools 或 remotes，不能使用 {requested_method}"
-            ));
+        if is_archive_url
+            && !matches!(
+                requested_method,
+                "auto" | "privateMirror" | "devtools" | "remotes"
+            )
+        {
+            return Err(format!("安装归档 URL 仅支持智能路由、私有镜像、devtools 或 remotes，不能使用 {requested_method}"));
         }
         let mut value = if is_local_archive
             || matches!(requested_method, "devtools" | "remotes")
-            || (requested_method == "auto" && is_archive_url)
+            || (routes_by_results && is_archive_url)
         {
             package.raw.clone()
         } else {
@@ -123,11 +144,16 @@ pub(crate) fn generate_script_inner(
         let mut version = package.version.clone();
         let mut method = if is_local_archive {
             "local".to_string()
-        } else if requested_method == "auto" && is_archive_url {
+        } else if routes_by_results && is_archive_url {
             "remotes".to_string()
         } else {
             requested_method.to_string()
         };
+        // 私有镜像下，显式输入的 CRAN 归档 URL 同样改写到镜像路径；
+        // 映射不了的地址保留原值并显式提示，绝不静默保留公网地址。
+        if let (true, Some(base)) = (is_archive_url, private_mirror.as_deref()) {
+            rewrite_archive_for_private_mirror(base, &mut value, &mut output);
+        }
 
         let matched_result = (!is_archive_url)
             .then(|| choose_best_result(&package.name, &results, package.source_hint.as_deref()))
@@ -191,7 +217,7 @@ pub(crate) fn generate_script_inner(
                 }
             }
 
-            if requested_method == "auto" {
+            if routes_by_results {
                 match best.source.as_str() {
                     "biocGit" => {
                         method = "biocGit".to_string();
@@ -211,9 +237,18 @@ pub(crate) fn generate_script_inner(
                     }
                     "r-forge" => method = "rForge".to_string(),
                     "cran" if is_cran_archive && best.repository.starts_with("https://") => {
-                        method = "remotes".to_string();
-                        value = best.repository.clone();
-                        version.clear();
+                        // 私有镜像按 `{base}/cran/<原 Archive 路径>` 回源缓存归档包：
+                        // 能映射就改写 value；映射不了但有干净版本号则改走镜像的
+                        // Archive 索引（install_version）；都不行才保留原始 URL 并提示。
+                        route_private_archive(
+                            private_mirror.as_deref(),
+                            &best.repository,
+                            &best.latest_version,
+                            &mut method,
+                            &mut value,
+                            &mut version,
+                            &mut output,
+                        );
                     }
                     "cran-binary" => method = "base".to_string(),
                     "cran" if binary_mirror && package.version.is_empty() => {
@@ -233,7 +268,7 @@ pub(crate) fn generate_script_inner(
             }
         }
 
-        if requested_method == "auto" && package.source_hint.as_deref() == Some("r-forge") {
+        if routes_by_results && package.source_hint.as_deref() == Some("r-forge") {
             if matched_result.is_none() {
                 output.push("# [R-Forge 索引未验证，请确认包在仓库中可用]".to_string());
             }
@@ -241,7 +276,7 @@ pub(crate) fn generate_script_inner(
             value = package.name.clone();
         }
 
-        if requested_method == "auto"
+        if routes_by_results
             && !is_archive_url
             && !is_local_archive
             && !matches!(
@@ -260,11 +295,23 @@ pub(crate) fn generate_script_inner(
             };
         }
 
-        let command_mirror = if is_cran_archive {
+        // 私有镜像策略下 CRAN 归档包也从私有镜像取（`repos` 已改写为 `{base}/cran`，
+        // 检索结果命中的归档包另有 URL 改写，见上方 `private_archive_url`）；
+        // 其余情况保持既有口径：公共镜像的归档包固定走官方 CRAN。
+        let command_mirror = if private_mirror.is_some() {
+            cran_repo.clone()
+        } else if is_cran_archive {
             "https://cloud.r-project.org".to_string()
         } else {
             mirror.clone()
         };
+
+        if let Some(comment) = private_mirror
+            .as_deref()
+            .and_then(|_| private_mirror_gap_comment(&method))
+        {
+            output.push(comment);
+        }
 
         if is_local_archive {
             output.push(format!(
@@ -279,9 +326,10 @@ pub(crate) fn generate_script_inner(
             continue;
         }
         if method == "rForge" && package.name == "gradientForest" {
+            // 这里的 repos 会覆盖脚本头部的私有镜像设置，因此必须使用同一份 CRAN 仓库地址。
             output.push(format!(
                 "options(repos = c(CRAN = \"{}\"))",
-                escape_r(&mirror)
+                escape_r(&cran_repo)
             ));
             if !installed_extended_forest {
                 output.push("# [先安装 gradientForest 的 R-Forge 依赖 extendedForest]".to_string());
@@ -290,7 +338,7 @@ pub(crate) fn generate_script_inner(
                     "rForge",
                     "",
                     options.conditional,
-                    &mirror,
+                    &cran_repo,
                     options.install_dependencies,
                     options.r_lib_path.trim(),
                 )?);
@@ -318,15 +366,17 @@ pub(crate) fn generate_script_inner(
         if method == "rForge" && package.name == "gradientForest" {
             output.push("# [安装 gradientForest 主包]".to_string());
         }
-        output.push(generate_command_with_lib(
-            &value,
-            &method,
-            &version,
-            options.conditional,
-            &command_mirror,
-            options.install_dependencies,
-            options.r_lib_path.trim(),
-        )?);
+        output.push(generate_command_from_spec(&CommandSpec {
+            value: &value,
+            method: &method,
+            version: &version,
+            conditional: options.conditional,
+            mirror: &command_mirror,
+            install_dependencies: options.install_dependencies,
+            r_lib_path: options.r_lib_path.trim(),
+            // GitHub 包通过 `host` 指向私有镜像；其它方法忽略该字段。
+            github_host: private_mirror.as_deref(),
+        })?);
     }
 
     let mut script = output.join("\r\n") + "\r\n";
@@ -431,6 +481,7 @@ pub(crate) fn normalize_generate_method(value: &str) -> Result<&'static str, Str
     }
     match value.trim() {
         "auto" => Ok("auto"),
+        "privateMirror" => Ok("privateMirror"),
         "devtools" => Ok("devtools"),
         "remotes" => Ok("remotes"),
         "github" => Ok("github"),

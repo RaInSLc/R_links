@@ -1,4 +1,4 @@
-import { sourceNames, type Method } from "./types";
+import { DEFAULT_PRIVATE_MIRROR, sourceNames, type Method } from "./types";
 import {
   DEFAULT_AI_ENDPOINT,
   DEFAULT_AI_MODEL,
@@ -22,6 +22,7 @@ import {
 
 const VALID_METHODS: Method[] = [
   "auto",
+  "privateMirror",
   "devtools",
   "remotes",
   "github",
@@ -286,6 +287,7 @@ export function sanitizeHistoryRecord(value: unknown): HistoryRecord {
 }
 
 const PUBLIC_SETTINGS_CRAN_FALLBACK = "https://cloud.r-project.org";
+const PUBLIC_SETTINGS_PRIVATE_MIRROR_FALLBACK = DEFAULT_PRIVATE_MIRROR;
 const PUBLIC_SETTINGS_PIP_FALLBACK = "https://pypi.org";
 const PUBLIC_SETTINGS_CONDA_FALLBACK = ["conda-forge", "bioconda"];
 const PUBLIC_SETTINGS_CONDA_MAX = 20;
@@ -313,6 +315,7 @@ export function sanitizePublicSettings(value: unknown): PublicSettings {
     proxy: safeText(s.proxy, MAX_RESULT_FIELD_CHARS),
     githubTokenConfigured: safeBoolean(s.githubTokenConfigured),
     cranMirror: safeText(s.cranMirror, MAX_RESULT_FIELD_CHARS) || PUBLIC_SETTINGS_CRAN_FALLBACK,
+    privateMirror: safeText(s.privateMirror, MAX_RESULT_FIELD_CHARS) || PUBLIC_SETTINGS_PRIVATE_MIRROR_FALLBACK,
     rLibPath: safeText(s.rLibPath, MAX_RESULT_FIELD_CHARS),
     fullSearch: safeBoolean(s.fullSearch),
     searchConcurrency: clampedInteger(s.searchConcurrency, 1, 12, 6),

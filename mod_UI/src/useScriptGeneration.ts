@@ -23,7 +23,7 @@ export function useScriptGeneration(
   const [script, setScriptState] = useState("等待输入...");
   const latestScriptRef = useRef("等待输入...");
   const requestSeq = useRef(0);
-  const { cranMirror, rLibPath, archiveGithubMajorGap } = settings;
+  const { cranMirror, privateMirror, rLibPath, archiveGithubMajorGap } = settings;
 
   function setScript(next: string) {
     latestScriptRef.current = next;
@@ -35,7 +35,7 @@ export function useScriptGeneration(
   }, [
     input, ecosystem, pipIndex, condaChannels, method, conditional,
     installDependencies, showRemoteVersion, verifyInstall, parallelInstall,
-    cranMirror, rLibPath, archiveGithubMajorGap, rBinaryMirror, results, inputTooLarge,
+    cranMirror, privateMirror, rLibPath, archiveGithubMajorGap, rBinaryMirror, results, inputTooLarge,
   ]);
 
   useEffect(() => {
@@ -62,6 +62,7 @@ export function useScriptGeneration(
         options: {
           method, conditional, installDependencies,
           mirror: ecosystem === "r-binary" ? rBinaryMirror : cranMirror,
+          privateMirror,
           rLibPath, archiveGithubMajorGap, appendVerify: verifyInstall, parallelInstall,
         },
         results,
@@ -76,7 +77,7 @@ export function useScriptGeneration(
   }, [
     input, ecosystem, pipIndex, condaChannels, method, conditional,
     installDependencies, showRemoteVersion, verifyInstall, parallelInstall,
-    cranMirror, rLibPath, archiveGithubMajorGap, rBinaryMirror, results, inputTooLarge, setStatus,
+    cranMirror, privateMirror, rLibPath, archiveGithubMajorGap, rBinaryMirror, results, inputTooLarge, setStatus,
   ]);
 
   return { script, latestScriptRef, requestSeq, setScript };

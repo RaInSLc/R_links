@@ -257,3 +257,86 @@ fn normalizes_archive_github_major_gap_limit() {
     );
     assert_eq!(GenerateOptions::default().archive_github_major_gap, 1);
 }
+
+#[test]
+fn normalizes_private_mirror_base_allowing_http() {
+    // 私有镜像是内网自建服务，HTTP 与显式端口是既定形态，不能被强制 HTTPS 规则拦掉。
+    assert_eq!(
+        normalize_private_mirror_base(" http://iyun70.com:18011/softs/Rpackages/ ").unwrap(),
+        DEFAULT_PRIVATE_MIRROR_BASE
+    );
+    assert_eq!(
+        normalize_private_mirror_base("https://mirror.local/r").unwrap(),
+        "https://mirror.local/r"
+    );
+    // 留空回退默认地址，与界面「留空时使用默认地址」一致。
+    assert_eq!(
+        normalize_private_mirror_base("   ").unwrap(),
+        DEFAULT_PRIVATE_MIRROR_BASE
+    );
+}
+
+#[test]
+fn rejects_unsafe_private_mirror_base() {
+    assert!(normalize_private_mirror_base("ftp://iyun70.com/rt").is_err());
+    assert!(normalize_private_mirror_base("http://user:pass@iyun70.com/rt").is_err());
+    assert!(normalize_private_mirror_base("http://iyun70.com/rt?token=secret").is_err());
+    assert!(normalize_private_mirror_base("http://iyun70.com/rt#cran").is_err());
+    assert!(normalize_private_mirror_base("not-a-url").is_err());
+    // 注意 "http:///rt" 会被 WHATWG 规则跳过多余斜杠解析为 host=rt，不属于非法输入。
+    assert!(normalize_private_mirror_base("http://").is_err());
+    assert!(normalize_private_mirror_base("http://[::1/rt").is_err());
+}
+
+#[test]
+fn rejects_overlong_private_mirror_base_but_keeps_explicit_port() {
+    // 超过 MAX_FIELD_CHARS(2048) 的地址必须在解析前被长度校验拦下。
+    let overlong = format!("http://iyun70.com/{}", "a".repeat(MAX_FIELD_CHARS));
+    assert!(normalize_private_mirror_base(&overlong).is_err());
+    // 显式端口是私有镜像的既定形态，不能被通用 URL 校验当作非法输入。
+    assert_eq!(
+        normalize_private_mirror_base("http://iyun70.com:18011/softs/Rpackages").unwrap(),
+        DEFAULT_PRIVATE_MIRROR_BASE
+    );
+}
+
+#[test]
+fn settings_private_mirror_defaults_and_round_trips() {
+    let settings = Settings::default();
+    assert_eq!(settings.private_mirror, DEFAULT_PRIVATE_MIRROR_BASE);
+
+    let normalized = Settings {
+        private_mirror: " http://iyun70.com:18011/softs/Rpackages/ ".to_string(),
+        ..Settings::default()
+    }
+    .normalized()
+    .unwrap();
+    assert_eq!(normalized.private_mirror, DEFAULT_PRIVATE_MIRROR_BASE);
+    assert_eq!(
+        normalized.public_view().private_mirror,
+        DEFAULT_PRIVATE_MIRROR_BASE
+    );
+
+    // 旧设置文件没有 privateMirror 字段时必须能反序列化，并回退默认地址。
+    let legacy = serde_json::json!({
+        "proxy": "", "githubToken": "", "cranMirror": "https://cloud.r-project.org",
+        "fullSearch": false, "searchConcurrency": 6, "archiveGithubMajorGap": 1,
+        "conditional": true, "installDependencies": true, "showRemoteVersion": true,
+        "useCache": true, "maxCacheEntries": 1000, "useFilter": true,
+        "resolveDependencies": true, "maxDependencyDepth": 2,
+        "includeLightDependencies": false, "maxDependencyNodes": 100
+    });
+    let parsed: Settings = serde_json::from_value(legacy).unwrap();
+    assert_eq!(parsed.private_mirror, DEFAULT_PRIVATE_MIRROR_BASE);
+}
+
+#[test]
+fn generate_options_private_mirror_defaults_to_empty_for_old_callers() {
+    assert!(GenerateOptions::default().private_mirror.is_empty());
+    let parsed: GenerateOptions = serde_json::from_value(serde_json::json!({
+        "method": "privateMirror", "conditional": false,
+        "installDependencies": false, "mirror": "https://cloud.r-project.org"
+    }))
+    .unwrap();
+    assert!(parsed.private_mirror.is_empty());
+}

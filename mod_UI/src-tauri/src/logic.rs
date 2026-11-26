@@ -8,6 +8,8 @@ mod input;
 mod result_validation;
 #[path = "script_generation.rs"]
 mod script_generation;
+#[path = "script_generation_private.rs"]
+mod script_generation_private;
 #[path = "url_validation.rs"]
 mod url_validation;
 
@@ -26,12 +28,16 @@ mod logic_tests_4;
 #[cfg(test)]
 #[path = "logic_tests_5.rs"]
 mod logic_tests_5;
+#[cfg(test)]
+#[path = "logic_tests_private.rs"]
+mod logic_tests_private;
 
 pub(crate) use command_generation::*;
 pub(crate) use history_parser::*;
 pub(crate) use input::*;
 pub(crate) use result_validation::*;
 pub(crate) use script_generation::*;
+pub(crate) use script_generation_private::*;
 pub(crate) use url_validation::*;
 
 #[cfg(test)]

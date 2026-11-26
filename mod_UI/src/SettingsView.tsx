@@ -27,6 +27,7 @@ export interface SettingsViewProps {
   onUseFilterChange: (value: boolean) => void;
   onMaxCacheEntriesChange: (value: number) => void;
   onCranMirrorChange: (value: string) => void;
+  onPrivateMirrorChange: (value: string) => void;
   onRLibPathChange: (value: string) => void;
   onResolveDependenciesChange: (value: boolean) => void;
   onMaxDependencyDepthChange: (value: number) => void;

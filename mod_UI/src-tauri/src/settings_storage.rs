@@ -39,6 +39,10 @@ fn default_pinned_methods() -> Vec<String> {
 fn default_pip_index_storage() -> String {
     "https://pypi.org".to_string()
 }
+/// 私有镜像基地址的存储缺省值：旧设置文件没有该字段时按默认地址补齐，避免反序列化失败。
+fn default_private_mirror_storage() -> String {
+    crate::models::default_private_mirror()
+}
 fn default_conda_channels_storage() -> Vec<String> {
     vec!["conda-forge".to_string(), "bioconda".to_string()]
 }
@@ -53,6 +57,8 @@ fn default_ai_model_storage() -> String {
 pub(crate) struct StoredSettings {
     proxy: String,
     cran_mirror: String,
+    #[serde(default = "default_private_mirror_storage")]
+    private_mirror: String,
     #[serde(default)]
     r_lib_path: String,
     full_search: bool,
@@ -120,6 +126,7 @@ impl StoredSettings {
             proxy: self.proxy,
             github_token: token,
             cran_mirror: self.cran_mirror,
+            private_mirror: self.private_mirror,
             r_lib_path: self.r_lib_path,
             full_search: self.full_search,
             search_concurrency: self.search_concurrency,
@@ -151,6 +158,7 @@ impl StoredSettings {
             github_token: String::new(),
             github_token_protected: secrets::protect_string(&s.github_token)?,
             cran_mirror: s.cran_mirror,
+            private_mirror: s.private_mirror,
             r_lib_path: s.r_lib_path,
             full_search: s.full_search,
             search_concurrency: s.search_concurrency,
@@ -287,7 +295,11 @@ fn redact_settings_value(value: &mut serde_json::Value) {
             for (k, v) in map {
                 if matches!(
                     k.as_str(),
-                    "githubToken" | "githubTokenProtected" | "aiApiKey" | "aiApiKeyProtected" | "proxy"
+                    "githubToken"
+                        | "githubTokenProtected"
+                        | "aiApiKey"
+                        | "aiApiKeyProtected"
+                        | "proxy"
                 ) {
                     *v = serde_json::Value::String("[redacted]".to_string())
                 } else {

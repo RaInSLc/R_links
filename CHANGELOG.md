@@ -1,5 +1,26 @@
 # CHANGELOG
 
+## [2026-11-26 21:30:00 +08:00] - 修复私有镜像归档包泄漏（P1）与冗余校验阻断（P2）
+
+- **P1 缺陷**：`privateMirror` 策略下，检索结果命中「已下架 / 版本锁定到 Archive」的 CRAN 包时（`search_cran` 把完整公网 Archive URL 写进 `repository`），`script_generation` 直接透传该 URL，生成 `remotes::install_url("https://cran.r-project.org/src/contrib/Archive/...")`；而 `install_url` 不使用 `mirror`，`command_mirror` 已算成 `{base}/cran` 也不生效，公网地址直接泄漏、私有镜像被绕过。
+- **P1 修复**：新增纯函数 `script_generation_private::private_archive_url(base, url) -> Option<String>`，仅当 URL 路径含 `/src/contrib/` 且不含 query/fragment 时取出该路径及之后部分拼成 `{base}/cran/{path}`，其余返回 `None`。私有镜像策略下的路由由 `route_private_archive` 统一决策：能映射 → `remotes::install_url(<镜像路径>)` 并输出 `# [归档文件经私有镜像回源]`；映射不了（非 CRAN 路径或带 query/fragment）→ 输出 `# [提示: 该归档地址无法映射到私有镜像]`，有干净版本号则改走 `remotes::install_version(repos = "{base}/cran")`（镜像 Archive 索引），否则保留原始地址；两者都不静默。该决策覆盖「检索结果推导的归档包」与「用户显式粘贴的 CRAN 归档 URL」两条入口；未选私有镜像时输出逐字不变。
+- 带 query/fragment 的显式归档 URL 不做改写也不退回 `install_version`：保留原址并提示，最终由输入解析/`normalize_install_archive_url` 报错（`第 N 行 URL 输入格式无效` / 安装 URL 不允许包含查询参数或片段），不会静默把 `?token=…` 丢掉；错误信息不回显查询串。判定口径保持「按路径含 `/src/contrib/`」，不引入 CRAN host 白名单（`cloud.r-project.org`、`cran.rstudio.com`、高校与内网 http 镜像都会漏），非 CRAN 路径仍被排除。
+- **P2 缺陷**：`script_generation` 先执行 `normalize_cran_mirror_url(&options.mirror)?` 再判断策略，导致设置里遗留的非 HTTPS CRAN 镜像（导入或手改）会让私有镜像生成因无关字段直接失败。
+- **P2 修复**：私有镜像分支不再校验、也不依赖 `options.mirror`——该策略下 `mirror` 直接取 `{base}/cran`（`is_binary_package_mirror` 对其恒为 false，RSPM 头也不会输出）；非私有策略逻辑与强制 HTTPS 行为保持不变。
+- 结构：为避免 `script_generation.rs` 因新增决策逻辑越过 500 行门禁，把「归档 URL 映射、改写 + 提示、镜像/索引兜底」整块职责移入 `script_generation_private.rs`（`private_archive_url`、`rewrite_archive_for_private_mirror`、`route_private_archive`），`script_generation.rs` 只留一行调用。
+- 测试：`logic_tests_private.rs` 新增 `private_mirror_explicit_archive_url_is_rewritten`（原 `private_mirror_archive_url_behaves_like_auto_routing`，显式归档 URL 必须改写成 `{base}/cran/src/contrib/Archive/...`，脚本不含 `cran.r-project.org`/`cloud.r-project.org`/`bioconductor.org`/`api.github.com`）、`private_mirror_cran_archive_result_rewrites_host_keeps_path`（QA 给的 oncoPredict 真实链路，整行精确断言 + 改写后仍能被 `build_history_records` 解析）、`private_mirror_unmappable_archive_url_is_reported`（非 CRAN 归档地址保留原值且必须提示）、`private_mirror_unmappable_archive_result_falls_back_to_install_version`、`private_mirror_queried_archive_input_is_rejected`（带 `?token=abc` 的显式输入必须报错、不回显 token）、`private_archive_url_refuses_query_fragment_and_non_cran_paths`（纯函数口径）、`private_mirror_skips_unused_cran_mirror_validation`（`options.mirror = "ftp://invalid"` 仍可生成，`auto` 仍报错）；`private_mirror_mixed_sources_all_route_to_mirror` 用真实 Archive URL，并断言四类来源分别落在 `{base}/cran`、`{base}/cran/src/contrib/Archive/...`、`Bioc_mirror = "{base}/bioconductor"`、`host = "{base}"`，且脚本无任何公网主机。保留 QA 新增的 `models/tests.rs::rejects_overlong_private_mirror_base_but_keeps_explicit_port` 与 `logic_tests_private.rs::private_mirror_suppresses_rspm_binary_header`。
+- 验证：`cargo test -j 1` → 349 passed / 0 failed / 4 ignored；`npm test -- --run` → 21 文件 286 passed；`npm run lint` 退出 0；`npm run build` 成功（4.33s）；`npm run check:size` 只剩 2 个既有 WIP 红灯（`integration_baselines.rs` 633、`search_http_shared_tests.rs` 623）；三个改动文件 `rustfmt --check` 退出 0，行数 `script_generation.rs` 494、`script_generation_private.rs` 151、`logic_tests_private.rs` 473，单行最大 190（<200）。
+
+## [2026-11-26 20:38:00 +08:00] - 02 安装策略新增「私有镜像」
+
+- 安装策略新增 `privateMirror`：路由判定与智能路由（`auto`）逐处一致（含归档 URL、r-forge 提示、cran 归档、github/bioc/biocGit 分支），差别只在最终地址——CRAN 用 `{base}/cran`、Bioconductor 用 `{base}/bioconductor` 并同时设置 `BIOCONDUCTOR_CONFIG_FILE` 与 `R_BIOC_CONFIG_URL`、GitHub 用 `host = "{base}"`、指定版本用 `remotes::install_version(repos = "{base}/cran")`；脚本头部统一输出 `options(repos=…, BioC_mirror=…, timeout=1800)` 与两行 `Sys.setenv`。
+- 新增独立校验 `normalize_private_mirror_base`（不复用强制 HTTPS 的 `normalize_cran_mirror_url`）：允许 HTTP 与显式端口，拒绝用户名密码、查询参数、片段与非 http(s)，末尾斜杠归一化，空值回退默认 `http://iyun70.com:18011/softs/Rpackages`。
+- 设置页新增「私有镜像地址」输入（留空用默认，允许 HTTP）；`Settings`/`PublicSettings`/`StoredSettings`/`GenerateOptions` 四处模型新增字段并带 serde 默认值，旧设置文件与旧调用可正常反序列化。
+- 历史解析补齐私有镜像命令识别（`{base}/cran`、`{base}/bioconductor` 仓库、带 `host` 的 `install_github`，显式拒绝 `.../github-api`），保证生成的私有镜像脚本能被自身校验；未代理来源（R-Forge、git.bioconductor.org）在脚本内以注释显式标注。
+- 提交范围控制：不引入任何 rustfmt 配置，也不对既有文件做整文件格式化。仅对本次语义改动的 Rust 文件用**默认** `rustfmt` 格式化，其余被临时重排过的文件已按 `git diff` 逐一对齐后还原，crate 内不变更本次需求之外的格式。
+- 验证：`cargo test -j 1` → 341 passed / 0 failed / 4 ignored；`npm test -- --run` → 21 个文件 286 passed；`npm run lint` 退出 0；`npm run build` 成功；`cargo fmt --check` 对本次改动的 10 个 Rust 文件全部通过（整个 crate 仍有既有不合规文件，属改动前状态，未为此做全量重排）；`npm run check:size` 对本轮全部改动文件通过。仍有 2 个文件超 500 行：`src-tauri/src/integration_baselines.rs`（633 行）与 `src-tauri/src/search_http_shared_tests.rs`（623 行）——这两个文件的超限在本轮开始前就已存在（HEAD 237/250 行，增长来自工作区既有的「依赖重试」未提交改动，diff 中 `private` 出现 0 次、`retry/dependency` 出现 29/8 次），属既有 WIP 的历史遗留，**不作为本轮验收项**，本轮未拆其结构、未改其语义。新增 Rust 用例 14 个（`logic_tests_private.rs`）+ 4 个模型/存储用例，新增前端用例 8 个（`privateMirror.test.tsx`）。
+- 未做：未对 `iyun70.com:18011` 做真实联通性验证（本机离线，仅按 README 规格生成脚本并在测试中逐字断言）；未执行 Tauri portable 打包与真机安装脚本运行。
+
 ## [2026-10-19 09:35:00 +08:00] - 轮次级 JSON 请求复用
 
 - 为无鉴权 JSON 检索增加轮次级共享缓存，复用同一 R-Universe URL 的成功结果。

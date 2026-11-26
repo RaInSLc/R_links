@@ -212,6 +212,7 @@ describe('settingsFromPublicSettings 字段映射完备性', () => {
     proxy: 'http://127.0.0.1:7890',
     githubTokenConfigured: true,
     cranMirror: 'https://cloud.r-project.org/',
+    privateMirror: 'http://iyun70.com:18011/softs/Rpackages',
     rLibPath: 'D:/R/library-42',
     fullSearch: true,
     searchConcurrency: 7,

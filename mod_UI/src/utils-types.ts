@@ -36,6 +36,7 @@ export interface PublicSettings {
   proxy: string;
   githubTokenConfigured: boolean;
   cranMirror: string;
+  privateMirror: string;
   rLibPath: string;
   fullSearch: boolean;
   searchConcurrency: number;

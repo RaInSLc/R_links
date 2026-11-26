@@ -171,12 +171,13 @@ export const inputValueTooLarge = (value: string, rules: InputRules = defaultInp
   || utf8Length(value) > MAX_INPUT_CHARS;
 export const githubTokenTextAllowed = (value: string) => /^[\x21-\x7E]*$/.test(value);
 export function settingsFieldLabel(
-  field: "proxy" | "githubToken" | "cranMirror" | "rLibPath" | "aiEndpoint" | "aiModel" | "aiApiKey",
+  field: "proxy" | "githubToken" | "cranMirror" | "privateMirror" | "rLibPath" | "aiEndpoint" | "aiModel" | "aiApiKey",
 ) {
   const labels = {
     proxy: "网络代理",
     githubToken: "GitHub Token",
     cranMirror: "CRAN 镜像",
+    privateMirror: "私有镜像地址",
     rLibPath: "R 库路径",
     aiEndpoint: "AI 接口地址",
     aiModel: "AI 模型",
@@ -274,7 +275,18 @@ export function classifyInputProfile(value: string, rules: InputRules = defaultI
   }
   return profile;
 }
-export const methodSupportsInput = (method: string, p: { total: number; archiveUrls: number; repositories: number }) => p.total === 0 || method === "auto" || method === "checkSystem" || (["devtools", "remotes"].includes(method) ? p.archiveUrls === p.total : method === "github" ? p.repositories === p.total : p.archiveUrls === 0 && p.repositories === 0);
+export function methodSupportsInput(
+  method: string,
+  p: { total: number; archiveUrls: number; repositories: number },
+) {
+  // 智能路由与私有镜像的“路由”发生在检索之后，因此不限制输入形态。
+  if (p.total === 0 || method === "auto" || method === "privateMirror" || method === "checkSystem") {
+    return true;
+  }
+  if (method === "devtools" || method === "remotes") return p.archiveUrls === p.total;
+  if (method === "github") return p.repositories === p.total;
+  return p.archiveUrls === 0 && p.repositories === 0;
+}
 export function collectBrowserSearchNames(value: string, limit: number, rules: InputRules = defaultInputRules) {
   const context = buildPreviewContext(rules);
   const names: string[] = [];

@@ -46,6 +46,7 @@ export function sanitizeImportedSettings(value: unknown, current: Settings): Set
     proxy: stringValue(raw.proxy, current.proxy),
     githubToken: stringValue(raw.githubToken, current.githubToken, MAX_TOKEN_CHARS),
     cranMirror: stringValue(raw.cranMirror, current.cranMirror),
+    privateMirror: stringValue(raw.privateMirror, current.privateMirror),
     rLibPath: stringValue(raw.rLibPath, current.rLibPath),
     fullSearch: booleanValue(raw.fullSearch, current.fullSearch),
     searchConcurrency: numberValue(raw.searchConcurrency, current.searchConcurrency, 1, 12),

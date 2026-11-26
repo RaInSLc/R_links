@@ -45,7 +45,7 @@ const MAX_LINE_CHAR_BASELINE = {
   "src/WorkspaceStrategyPanel.tsx": 2,
   "src/reportUtils.ts": 2,
   "src/useAppActions.ts": 8,
-  "src/utils-input.ts": 4,
+  "src/utils-input.ts": 3,
 };
 
 // 与 eslint 的 ignores 对齐：测试文件不参与单行长度门禁（仍参与 500 行总规模门禁）。

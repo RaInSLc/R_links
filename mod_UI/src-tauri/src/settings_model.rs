@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use crate::models::DEFAULT_PRIVATE_MIRROR_BASE;
 use crate::models::MAX_FIELD_CHARS;
 use crate::models::MAX_TOKEN_CHARS;
 
@@ -9,6 +10,9 @@ pub struct Settings {
     pub proxy: String,
     pub github_token: String,
     pub cran_mirror: String,
+    /// 私有镜像基地址；旧设置文件缺该字段时回退默认值。
+    #[serde(default = "default_private_mirror")]
+    pub private_mirror: String,
     #[serde(default)]
     pub r_lib_path: String,
     pub full_search: bool,
@@ -54,6 +58,9 @@ fn default_pip_index() -> String {
 fn default_conda_channels() -> Vec<String> {
     vec!["conda-forge".to_string(), "bioconda".to_string()]
 }
+pub fn default_private_mirror() -> String {
+    DEFAULT_PRIVATE_MIRROR_BASE.to_string()
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "camelCase")]
@@ -61,6 +68,8 @@ pub struct PublicSettings {
     pub proxy: String,
     pub github_token_configured: bool,
     pub cran_mirror: String,
+    #[serde(default = "default_private_mirror")]
+    pub private_mirror: String,
     pub r_lib_path: String,
     pub full_search: bool,
     pub search_concurrency: usize,
@@ -97,6 +106,7 @@ impl Default for Settings {
             proxy: String::new(),
             github_token: String::new(),
             cran_mirror: "https://cloud.r-project.org".to_string(),
+            private_mirror: default_private_mirror(),
             r_lib_path: String::new(),
             full_search: false,
             search_concurrency: 6,
@@ -128,6 +138,7 @@ impl Settings {
             proxy: normalize_proxy(&self.proxy)?,
             github_token: normalize_token(&self.github_token)?,
             cran_mirror: crate::models::normalize_cran_mirror_url(&self.cran_mirror)?,
+            private_mirror: crate::models::normalize_private_mirror_base(&self.private_mirror)?,
             r_lib_path: normalize_r_lib_path(&self.r_lib_path)?,
             full_search: self.full_search,
             search_concurrency: self.search_concurrency.clamp(1, 12),
@@ -163,6 +174,7 @@ impl Settings {
             proxy: self.proxy.clone(),
             github_token_configured: !self.github_token.trim().is_empty(),
             cran_mirror: self.cran_mirror.clone(),
+            private_mirror: self.private_mirror.clone(),
             r_lib_path: self.r_lib_path.clone(),
             full_search: self.full_search,
             search_concurrency: self.search_concurrency,
@@ -215,6 +227,7 @@ fn normalize_pinned_methods(values: &[String]) -> Vec<String> {
         if matches!(
             value.as_str(),
             "auto"
+                | "privateMirror"
                 | "devtools"
                 | "remotes"
                 | "github"
@@ -241,6 +254,9 @@ pub struct GenerateOptions {
     pub conditional: bool,
     pub install_dependencies: bool,
     pub mirror: String,
+    /// 私有镜像基地址（仅 `privateMirror` 策略使用）；旧调用缺字段时为空并回退默认值。
+    #[serde(default)]
+    pub private_mirror: String,
     #[serde(default)]
     pub r_lib_path: String,
     #[serde(default = "default_archive_github_major_gap")]
@@ -262,6 +278,7 @@ impl Default for GenerateOptions {
             conditional: false,
             install_dependencies: false,
             mirror: String::new(),
+            private_mirror: String::new(),
             r_lib_path: String::new(),
             archive_github_major_gap: 1,
             append_verify: false,

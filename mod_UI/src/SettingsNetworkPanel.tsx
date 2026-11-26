@@ -1,6 +1,6 @@
 import { PanelHeader, Toggle } from "./components";
 import { MAX_RESULT_FIELD_CHARS, MAX_TOKEN_CHARS, type MirrorSpeedResult, type NetworkDiagnostic } from "./utils";
-import { mirrors, type Settings } from "./types";
+import { DEFAULT_PRIVATE_MIRROR, mirrors, type Settings } from "./types";
 
 interface Props {
   settings: Settings;
@@ -18,6 +18,7 @@ interface Props {
   onFullSearchChange: (value: boolean) => void;
   onSearchConcurrencyChange: (value: number) => void;
   onCranMirrorChange: (value: string) => void;
+  onPrivateMirrorChange: (value: string) => void;
   onRLibPathChange: (value: string) => void;
   onMirrorSelect: (value: string) => void;
   onSaveSettings: () => void;
@@ -41,6 +42,7 @@ export function SettingsNetworkPanel({
   onFullSearchChange,
   onSearchConcurrencyChange,
   onCranMirrorChange,
+  onPrivateMirrorChange,
   onRLibPathChange,
   onMirrorSelect,
   onSaveSettings,
@@ -69,6 +71,19 @@ export function SettingsNetworkPanel({
       <PanelHeader step="镜像" title="CRAN 镜像" meta="实时影响脚本" />
       <div className="mirror-list">{mirrors.map((mirror) => <button key={mirror.value} className={settings.cranMirror === mirror.value ? "selected" : ""} aria-pressed={settings.cranMirror === mirror.value} onClick={() => onMirrorSelect(mirror.value)}><span>{mirror.label}</span><code>{mirror.value}</code></button>)}</div>
       <label className="field compact"><span>自定义镜像</span><input value={settings.cranMirror} onChange={(event) => onCranMirrorChange(event.currentTarget.value)} placeholder="https://cloud.r-project.org" maxLength={MAX_RESULT_FIELD_CHARS} /><small>使用 Posit Package Manager（RSPM）时，生成脚本会启用 R 的 binary 包类型；R 会按当前操作系统、架构和 R 版本选择预编译包，普通 CRAN 镜像仍保持默认行为。</small></label>
+      <label className="field compact">
+        <span>私有镜像地址</span>
+        <input
+          value={settings.privateMirror}
+          onChange={(event) => onPrivateMirrorChange(event.currentTarget.value)}
+          placeholder={DEFAULT_PRIVATE_MIRROR}
+          maxLength={MAX_RESULT_FIELD_CHARS}
+        />
+        <small>
+          选择「私有镜像」安装策略时，CRAN、Bioconductor 与 GitHub 统一走该地址；
+          允许 HTTP，留空时使用默认地址。
+        </small>
+      </label>
       <label className="field compact"><span>R 库路径（可选）</span><input value={settings.rLibPath} onChange={(event) => onRLibPathChange(event.currentTarget.value)} placeholder="留空使用当前 R 默认库路径" maxLength={MAX_RESULT_FIELD_CHARS} /><small>指定后写入安装命令的 <code>lib</code> 参数，并自动创建目录；适合多 R 版本或项目级隔离。</small></label>
       <button className="button primary save-button" onClick={() => onSaveSettings()} disabled={settingsBusy}>{settingsBusy ? "处理中..." : "保存设置"}</button>
       <div className="field" style={{ margin: "0 17px", marginTop: "12px" }}><span>镜像速度测试</span><small>并发请求各镜像的 PACKAGES.gz 响应时间</small><button className="button ghost" onClick={onTestSpeed} disabled={speedTesting} style={{ marginTop: "9px" }}>{speedTesting ? "正在测速..." : "测速"}</button>

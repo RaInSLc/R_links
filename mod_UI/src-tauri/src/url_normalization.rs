@@ -1,6 +1,12 @@
 use crate::models::MAX_FIELD_CHARS;
 use url::Url;
 
+/// 私有镜像基地址默认值。
+///
+/// 私有镜像按项目既定形态使用 HTTP（内网自建，通常不配置 TLS），
+/// 因此不能复用强制 HTTPS 的 `normalize_cran_mirror_url`。
+pub const DEFAULT_PRIVATE_MIRROR_BASE: &str = "http://iyun70.com:18011/softs/Rpackages";
+
 pub fn normalize_http_url(value: &str, field_name: &str) -> Result<String, String> {
     let trimmed = value.trim();
     if trimmed.is_empty() {
@@ -45,6 +51,44 @@ pub fn normalize_cran_mirror_url(value: &str) -> Result<String, String> {
         return Err("CRAN 镜像不允许包含查询参数或片段".to_string());
     }
     Ok(format!("{}/", normalized.trim_end_matches('/')))
+}
+
+/// 校验并归一化私有镜像基地址。
+///
+/// 与 [`normalize_cran_mirror_url`] 的用途不同：私有镜像允许 HTTP，也允许显式端口
+/// （例如 `http://iyun70.com:18011/softs/Rpackages`），但必须是可解析的“纯基地址”：
+/// 不允许用户名/密码、查询参数和片段；末尾多余的斜杠会被归一化掉，
+/// 以便安全拼接 `/cran`、`/bioconductor` 等子路径。
+///
+/// 传入空字符串时回退到 [`DEFAULT_PRIVATE_MIRROR_BASE`]，与界面「留空时使用默认地址」
+/// 的文案保持一致。
+pub fn normalize_private_mirror_base(value: &str) -> Result<String, String> {
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        return Ok(DEFAULT_PRIVATE_MIRROR_BASE.to_string());
+    }
+    if trimmed.len() > MAX_FIELD_CHARS || trimmed.chars().any(|character| character.is_control()) {
+        return Err("私有镜像地址包含非法字符或长度过长".to_string());
+    }
+    let parsed = Url::parse(trimmed).map_err(|_| "私有镜像地址必须是有效 URL".to_string())?;
+    match parsed.scheme() {
+        "http" | "https" => {}
+        _ => return Err("私有镜像地址仅支持 http 或 https".to_string()),
+    }
+    if parsed.host_str().unwrap_or_default().is_empty() {
+        return Err("私有镜像地址缺少主机名".to_string());
+    }
+    if !parsed.username().is_empty() || parsed.password().is_some() {
+        return Err("私有镜像地址不允许包含用户名或密码".to_string());
+    }
+    if parsed.query().is_some() || parsed.fragment().is_some() {
+        return Err("私有镜像地址不允许包含查询参数或片段".to_string());
+    }
+    let base = parsed.as_str().trim_end_matches('/').to_string();
+    if base.is_empty() {
+        return Err("私有镜像地址必须是有效 URL".to_string());
+    }
+    Ok(base)
 }
 
 pub fn url_has_explicit_port(value: &str) -> bool {

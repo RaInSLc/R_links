@@ -14,6 +14,7 @@ static HISTORY_ID_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 static HISTORY_VERSION_RE: OnceLock<Regex> = OnceLock::new();
 static BASE_HISTORY_RE: OnceLock<[Regex; 4]> = OnceLock::new();
 static INSTALL_URL_HISTORY_RE: OnceLock<Regex> = OnceLock::new();
+static PRIVATE_GITHUB_HOST_RE: OnceLock<Regex> = OnceLock::new();
 static CRAN_HISTORY_RE: OnceLock<[Regex; 2]> = OnceLock::new();
 use crate::logic::*;
 
@@ -128,16 +129,10 @@ pub fn supported_history_command(command: &str) -> Option<String> {
     if BASE_HISTORY_RE
         .get_or_init(|| {
             [
-                Regex::new(r#"^packageVersion\("[A-Za-z0-9._-]{1,128}"\)$"#)
-                    .expect("固定 packageVersion 历史命令正则必须有效"),
-                Regex::new(
-                    r#"^BiocManager::install\("[A-Za-z0-9._-]{1,128}", update = FALSE, ask = FALSE, dependencies = (TRUE|FALSE)\)$"#,
-                )
-                .expect("固定 BiocManager 历史命令正则必须有效"),
-                Regex::new(
-                    r#"^remotes::install_github\("[A-Za-z0-9._-]{1,100}/[A-Za-z0-9._-]{1,100}", upgrade = "never", dependencies = (TRUE|FALSE)\)$"#,
-                )
-                .expect("固定 install_github 历史命令正则必须有效"),
+                Regex::new(r#"^packageVersion\("[A-Za-z0-9._-]{1,128}"\)$"#).expect("固定 packageVersion 历史命令正则必须有效"),
+                Regex::new(r#"^BiocManager::install\("[A-Za-z0-9._-]{1,128}", update = FALSE, ask = FALSE, dependencies = (TRUE|FALSE)\)$"#).expect("固定 BiocManager 历史命令正则必须有效"),
+                Regex::new(r#"^remotes::install_github\("[A-Za-z0-9._-]{1,100}/[A-Za-z0-9._-]{1,100}", upgrade = "never", dependencies = (TRUE|FALSE)\)$"#)
+                    .expect("固定 install_github 历史命令正则必须有效"),
                 Regex::new(
                     r#"^remotes::install_git\("https://git\.bioconductor\.org/packages/[A-Za-z0-9._-]{1,128}", ref = "RELEASE_[0-9]+_[0-9]+", upgrade = "never", dependencies = (TRUE|FALSE)\)$"#,
                 )
@@ -151,6 +146,10 @@ pub fn supported_history_command(command: &str) -> Option<String> {
     }
 
     if supported_install_url_history_command(command) {
+        return Some(command.to_string());
+    }
+
+    if supported_private_github_history_command(command) {
         return Some(command.to_string());
     }
 
@@ -178,12 +177,8 @@ pub(crate) fn looks_like_supported_history_command(command: &str) -> bool {
 }
 
 pub(crate) fn supported_install_url_history_command(command: &str) -> bool {
-    let regex = INSTALL_URL_HISTORY_RE.get_or_init(|| {
-        Regex::new(
-            r#"^(remotes|devtools)::install_url\("([^"\r\n]{1,2048})", dependencies = (TRUE|FALSE)\)$"#,
-        )
-        .expect("固定 install_url 历史命令正则必须有效")
-    });
+    let regex = INSTALL_URL_HISTORY_RE
+        .get_or_init(|| Regex::new(r#"^(remotes|devtools)::install_url\("([^"\r\n]{1,2048})", dependencies = (TRUE|FALSE)\)$"#).expect("固定 install_url 历史命令正则必须有效"));
     regex
         .captures(command)
         .and_then(|capture| capture.get(2))
@@ -194,10 +189,7 @@ pub(crate) fn supported_cran_history_command(command: &str) -> bool {
     CRAN_HISTORY_RE
         .get_or_init(|| {
             [
-                Regex::new(
-                    r#"^install\.packages\("[A-Za-z0-9._-]{1,128}", repos = "([^"\r\n]{1,2048})", dependencies = (TRUE|FALSE)\)$"#,
-                )
-                .expect("固定 CRAN install.packages 历史命令正则必须有效"),
+                Regex::new(r#"^install\.packages\("[A-Za-z0-9._-]{1,128}", repos = "([^"\r\n]{1,2048})", dependencies = (TRUE|FALSE)\)$"#).expect("固定 CRAN install.packages 历史命令正则必须有效"),
                 Regex::new(
                     r#"^remotes::install_version\("[A-Za-z0-9._-]{1,128}", version = "[0-9][0-9A-Za-z.-]{0,63}", repos = "([^"\r\n]{1,2048})", upgrade = "never", dependencies = (TRUE|FALSE)\)$"#,
                 )
@@ -206,14 +198,42 @@ pub(crate) fn supported_cran_history_command(command: &str) -> bool {
         })
         .iter()
         .any(|regex| {
-            regex
-                .captures(command)
-                .and_then(|capture| capture.get(1))
-                .is_some_and(|mirror| {
-                    normalize_cran_mirror_url(mirror.as_str()).is_ok()
-                        || mirror.as_str() == "http://R-Forge.R-project.org"
-                        || mirror.as_str() == "https://R-Forge.R-project.org"
-                })
+            regex.captures(command).and_then(|capture| capture.get(1)).is_some_and(|mirror| {
+                let mirror = mirror.as_str();
+                normalize_cran_mirror_url(mirror).is_ok() || mirror == "http://R-Forge.R-project.org" || mirror == "https://R-Forge.R-project.org" || supported_private_mirror_repo(mirror)
+            })
+        })
+}
+
+/// 私有镜像的仓库地址（`{base}/cran` 或 `{base}/bioconductor`）不属于 HTTPS CRAN 镜像，
+/// 但生成的私有镜像脚本必须能被自身识别为历史命令，否则安装记录会静默丢失。
+///
+/// 为了避免把任意 HTTP 地址当成合法仓库，这里要求地址带明确的仓库后缀，
+/// 且去掉后缀后的基地址通过私有镜像校验（仅 http/https、无凭据、无查询参数/片段）。
+pub(crate) fn supported_private_mirror_repo(value: &str) -> bool {
+    ["/cran", "/bioconductor"].iter().any(|suffix| {
+        value
+            .strip_suffix(suffix)
+            .filter(|base| !base.is_empty())
+            .is_some_and(|base| crate::models::normalize_private_mirror_base(base).is_ok())
+    })
+}
+
+/// 私有镜像的 GitHub 命令：`host` 指向镜像基地址（不能带 `/github-api`）。
+pub(crate) fn supported_private_github_history_command(command: &str) -> bool {
+    let regex = PRIVATE_GITHUB_HOST_RE.get_or_init(|| {
+        Regex::new(r#"^(?:remotes|devtools)::install_github\("[A-Za-z0-9._-]{1,100}/[A-Za-z0-9._-]{1,100}", host = "([^"\r\n]{1,2048})", upgrade = "never", dependencies = (TRUE|FALSE)\)$"#)
+            .expect("固定私有镜像 install_github 历史命令正则必须有效")
+    });
+    regex
+        .captures(command)
+        .and_then(|capture| capture.get(1))
+        .is_some_and(|host| {
+            crate::models::normalize_private_mirror_base(host.as_str())
+                .is_ok_and(|base| base == host.as_str().trim_end_matches('/'))
+                // `.../github-api` 只做 REST 代理，tarball 会跳回 codeload.github.com，
+                // 不能作为 remotes 的 host（README 明确禁止），因此不视为合法私有镜像命令。
+                && !host.as_str().trim_end_matches('/').ends_with("/github-api")
         })
 }
 
