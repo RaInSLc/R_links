@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import crypto from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
@@ -55,6 +56,12 @@ function buildChildEnv() {
     env.TAURI_SIGNING_PRIVATE_KEY = fs.readFileSync(keyPath, "utf8").trim();
     console.log(`已从 ${keyPath} 读入签名私钥（构建签名只认 TAURI_SIGNING_PRIVATE_KEY 字符串）。`);
   }
+  // Tauri CLI 在未设置 TAURI_SIGNING_PRIVATE_KEY_PASSWORD 时会交互式提示输入密码；
+  // 非交互环境（stdin 被 ignore）下会永久挂起。密钥无密码时显式给空串跳过提示。
+  if (!("TAURI_SIGNING_PRIVATE_KEY_PASSWORD" in env) && env.TAURI_SIGNING_PRIVATE_KEY) {
+    env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD = "";
+    console.log("未设置 TAURI_SIGNING_PRIVATE_KEY_PASSWORD，按无密码密钥处理（空串）。");
+  }
   return env;
 }
 
@@ -85,6 +92,59 @@ function runBuild(args, env) {
  */
 function isFlakyWriteFailure(output) {
   return /os error 5|拒绝访问|Access is denied|LNK1104/i.test(output);
+}
+
+/** 对文件内容计算 SHA-256，返回 64 位小写 hex。 */
+function sha256File(filePath) {
+  const hash = crypto.createHash("sha256");
+  hash.update(fs.readFileSync(filePath));
+  return hash.digest("hex");
+}
+
+/** 把当前时间格式化为带 +08:00 偏移的本地时间串，例如 2026-11-27T13:30:00+08:00。 */
+function formatPlus8Time(date) {
+  const shifted = new Date(date.getTime() + 8 * 60 * 60 * 1000);
+  const pad = (value) => String(value).padStart(2, "0");
+  const stamp = `${shifted.getUTCFullYear()}-${pad(shifted.getUTCMonth() + 1)}-${pad(shifted.getUTCDate())}`
+    + `T${pad(shifted.getUTCHours())}:${pad(shifted.getUTCMinutes())}:${pad(shifted.getUTCSeconds())}`;
+  return `${stamp}+08:00`;
+}
+
+const FIXED_PORTABLE_NAME = "R_Package_Command_Center_portable.exe";
+
+/**
+ * 额外输出一份固定名 portable（覆盖式，永远指向最新构建），并写 portable-latest.txt
+ * 供用户/后续脚本读取。注意：固定名产物与 portable-latest.txt 只供人工取用，
+ * **不参与 latest.json 自动更新清单**——更新链路仍指向 GitHub Release 上带版本号的安装器。
+ */
+function publishFixedNamePortable(source, releaseDir, version) {
+  const target = path.join(releaseDir, FIXED_PORTABLE_NAME);
+  const staging = path.join(releaseDir, `${FIXED_PORTABLE_NAME}.tmp`);
+  try {
+    if (fs.existsSync(target)) fs.rmSync(target, { force: true });
+  } catch (error) {
+    throw new Error(`固定名产物被占用，请先关闭正在运行的 ${FIXED_PORTABLE_NAME} 后重试（${error.message}）`);
+  }
+  // 先写临时文件再 rename，保证固定名产物要么完整存在、要么不存在，不留半成品。
+  try {
+    fs.copyFileSync(source, staging);
+    fs.renameSync(staging, target);
+  } finally {
+    if (fs.existsSync(staging)) fs.rmSync(staging, { force: true });
+  }
+  const sizeBytes = fs.statSync(target).size;
+  const sha256 = sha256File(target);
+  const lines = [
+    `version=${version}`,
+    `built_at=${formatPlus8Time(new Date())}`,
+    `file=${FIXED_PORTABLE_NAME}`,
+    `size_bytes=${sizeBytes}`,
+    `sha256=${sha256}`,
+  ];
+  fs.writeFileSync(path.join(releaseDir, "portable-latest.txt"), `${lines.join("\n")}\n`, "utf8");
+  console.log(`\n固定名 portable 已更新：${target}`);
+  console.log(`  版本 ${version}，大小 ${sizeBytes} 字节，SHA-256 ${sha256}`);
+  console.log(`  元信息已写入 ${path.join(releaseDir, "portable-latest.txt")}`);
 }
 
 async function main() {
@@ -158,6 +218,9 @@ async function main() {
     copied.push(path.basename(to));
   };
   copy(portable, path.join(releaseDir, `R_Package_Command_Center_${config.version}_portable.exe`));
+  // 带版本号产物复制成功后再出固定名 portable（失败即整体报错退出）。
+  publishFixedNamePortable(portable, releaseDir, config.version);
+  copied.push(FIXED_PORTABLE_NAME, "portable-latest.txt");
   for (const installer of installerNames) {
     copy(installer, path.join(releaseDir, releaseAssetName(path.basename(installer))));
     if (!artifacts.some((artifact) => artifact.installer === installer)) {

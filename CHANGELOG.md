@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## [2026-11-27 13:55:00 +08:00] - 0.2.42 打包归档与固定名 portable 产物
+
+- 范围：版本号 0.2.41 → 0.2.42（`mod_UI/package.json`、`mod_UI/package-lock.json` 顶层与 `packages[""]` 两处、`mod_UI/src-tauri/tauri.conf.json`、`mod_UI/src-tauri/Cargo.toml`、`mod_UI/src-tauri/Cargo.lock` 的 `mod_ui` 条目，共 5 文件 6 处同步）；`mod_UI/scripts/build_local.mjs` 新增固定名 portable 复制与 `portable-latest.txt` 元信息输出。
+- 要点：`release/R_Package_Command_Center_portable.exe` 为覆盖式固定名产物，永远指向最新构建；同时写 `release/portable-latest.txt`（version/built_at(+08:00)/file/size_bytes/sha256，LF、UTF-8）。固定名产物与 `portable-latest.txt` **不参与 `latest.json` 自动更新清单**——更新链路仍指向 GitHub Release 上带版本号的安装器。复制采用「先写临时文件再 rename」，目标被占用时抛出中文错误提示关闭运行中的旧版本，不留半成品。
+- `build_local.mjs` 附带两处环境修复：`buildChildEnv` 在未设置 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` 时显式置空串，避免 Tauri CLI 在非交互环境下因签名密码提示永久挂起（本轮实际触发过一次 21 分钟挂起后终止重跑）。
+- 验证：`TAURI_SIGNING_PRIVATE_KEY_PATH=mod_UI/tauri.key.regenerated npm run package:local` 打包成功（带签名，产出 .sig 与 latest.json，`latest.json` 指向 v0.2.42 NSIS 安装器并通过签名内容校验）；冒烟测试启动 `R_Package_Command_Center_portable.exe`，进程存活（10s/30s/45s 多轮确认，窗口标题正常「R Package Command Center」），Application 事件日志无崩溃记录；部分轮次进程在 30~60 秒窗口被外部关闭（桌面有人工关闭迹象，非崩溃退出）。固定名 EXE：13,846,016 字节，SHA-256 `4c0cda62d4b929dced5888876db3255567017675ed800613ddfcab109a14b251`（与 `portable-latest.txt` 一致）。
+- 未完成项：未验证私有镜像功能在 EXE 内的端到端运行（本轮仅做启动冒烟）；一次因 cargo 代理符号链接触发 `os error 448`（不受信任装入点）构建失败，改以前置真实工具链 PATH 重跑解决，该环境问题未固化进脚本；未做 git commit（工作区既有 WIP 未触碰）。
+
 ## [2026-11-26 21:30:00 +08:00] - 修复私有镜像归档包泄漏（P1）与冗余校验阻断（P2）
 
 - **P1 缺陷**：`privateMirror` 策略下，检索结果命中「已下架 / 版本锁定到 Archive」的 CRAN 包时（`search_cran` 把完整公网 Archive URL 写进 `repository`），`script_generation` 直接透传该 URL，生成 `remotes::install_url("https://cran.r-project.org/src/contrib/Archive/...")`；而 `install_url` 不使用 `mirror`，`command_mirror` 已算成 `{base}/cran` 也不生效，公网地址直接泄漏、私有镜像被绕过。
