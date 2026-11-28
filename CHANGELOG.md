@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## [2026-11-28 11:28:00 +08:00] - mod_UI 功能精简 P0：报告按钮收纳与 A-Z 冗余按钮删除
+
+- `WorkspaceInputActions.tsx`：删除与「排序」按钮同绑 `sortInputAlphabetical` 的冗余「A-Z」按钮（输入区操作按钮 11 → 10，功能无损失）。
+- `ReportActions.tsx`：次要操作收进下拉，主界面保留高频出口——合并指令、复制选中(N)、复制全部指令、复制为脚本、打开来源网页、重试全部失败、重试异常 + 2 个下拉入口；「复制未找到/复制包名/复制 R 向量/复制 JSON/复制摘要」收进「复制」下拉（`details/summary` 模式，同 `AppPages` 侧栏快捷键实现），「导出 CSV/MD/renv.lock/DESCRIPTION」收进「更多导出」下拉。全部 onClick 逻辑与序列化函数逐字保留；`COMMAND_PENDING_BLOCKED_ACTIONS`（copy-selected/copy-all/copy-script/export-csv）的 `data-action` 标记随按钮原样迁移，安装命令未生成时的拦截行为不变。
+- 规模：`ReportActions.tsx` 202 → 290 行（≤500 门禁内）；借重排把超 200 字符行从基线 7 降至 1（棘轮只降不升）。
+- 验证：`npm test -- --run` 21 文件 286 用例全过（未新增失败、未改任何测试文件）；`npm run build` 成功；`npm run check:size` 仍仅剩 2 个与本轮无关的既有 WIP 红灯。
+- 工作区约束：仅暂存 `WorkspaceInputActions.tsx`、`ReportActions.tsx` 与本段 CHANGELOG，既有 WIP 未触碰。
+
 ## [2026-11-28 11:22:00 +08:00] - mod_UI 功能精简 P0：删除死代码命令 execute_r_script 与 ai_chat
 
 - 范围：注册表命令数 40 → 38。删除 `commands_settings::execute_r_script`（应用内唯一的本地任意 R 代码执行原语，无 UI 入口、无调用者，属安全面收缩）与 `commands_ai::ai_chat`（无前端调用者，职责已被 `ai_analyze_search` 覆盖）。

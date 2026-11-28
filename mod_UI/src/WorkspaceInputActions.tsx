@@ -69,7 +69,6 @@ export function WorkspaceInputActions({
         <button className="button ghost" onClick={onClear} disabled={searching}>清空</button>
         <button className="button ghost" onClick={sortInputAlphabetical} disabled={searching || !input.trim()} title="按字母排序">排序</button>
         <button className="button ghost" onClick={onCleanInput} disabled={searching || !input.trim()} title="去除行首尾空白与空行、统一全角分隔符（保留注释行）">清理</button>
-        <button className="button ghost" onClick={sortInputAlphabetical} disabled={searching || !input.trim()} title="按字母 A-Z 排序（保留注释行位置）">A-Z</button>
         <button
           className="button ghost"
           onClick={() => onInputChange(dedupePackageInput(input, inputRules), "manual")}
