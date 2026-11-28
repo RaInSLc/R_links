@@ -94,7 +94,6 @@ describe('私有镜像安装策略', () => {
       onTokenChange={vi.fn()}
       onTokenToggle={vi.fn()}
       onClearToken={vi.fn()}
-      onFullSearchChange={vi.fn()}
       onSearchConcurrencyChange={vi.fn()}
       onCranMirrorChange={vi.fn()}
       onPrivateMirrorChange={onPrivateMirrorChange}

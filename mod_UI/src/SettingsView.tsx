@@ -17,13 +17,8 @@ export interface SettingsViewProps {
   onTokenChange: (value: string) => void;
   onTokenToggle: () => void;
   onClearToken: () => void;
-  onFullSearchChange: (value: boolean) => void;
   onSearchConcurrencyChange: (value: number) => void;
   onArchiveGithubMajorGapChange: (value: number) => void;
-  onConditionalChange: (value: boolean) => void;
-  onInstallDependenciesChange: (value: boolean) => void;
-  onShowRemoteVersionChange: (value: boolean) => void;
-  onUseCacheChange: (value: boolean) => void;
   onUseFilterChange: (value: boolean) => void;
   onMaxCacheEntriesChange: (value: number) => void;
   onCranMirrorChange: (value: string) => void;
@@ -119,6 +114,6 @@ export function SettingsView(props: SettingsViewProps) {
     } catch (error) { props.onStatusChange(`缓存导出失败：${String(error instanceof Error ? error.message : error)}`); } finally { setCacheBusy(false); }
   };
   const importCache = async (event: ChangeEvent<HTMLInputElement>) => { const file = event.target.files?.[0]; event.target.value = ""; if (!file) return; setCacheBusy(true); try { const count = await invoke<number>("import_package_cache", { content: await file.text() }); const entries = await invoke<PackageCacheEntry[]>("load_package_cache"); setCacheEntries(entries); props.onStatusChange(`已合并 ${count} 条缓存记录，当前共 ${entries.length} 条`); } catch (error) { props.onStatusChange(`缓存导入失败（${file.name}）：${String(error instanceof Error ? error.message : error)}`); } finally { setCacheBusy(false); } };
-  const body = activeMenu === "network" ? <SettingsNetworkPanel {...props} speedTesting={speedTesting} speedResults={speedResults} networkDiagnostics={networkDiagnostics} diagnosticsBusy={diagnosticsBusy} onTestSpeed={() => void testSpeed()} onTestNetwork={() => void testNetwork()} /> : activeMenu === "ai" ? <AiSettingsPanel {...props} /> : activeMenu === "strategy" ? <SettingsStrategyPanel {...props} /> : activeMenu === "input" ? <InputRulesPanel {...props} /> : activeMenu === "appearance" ? <SettingsAppearancePanel {...props} /> : activeMenu === "backup" ? <SettingsBackupPanel {...props} /> : <CacheSettingsPanel settings={props.settings} cacheEntries={cacheEntries} cacheBusy={cacheBusy} toolchainBusy={toolchainBusy} toolchainChecks={toolchainChecks} onLoadCache={() => void loadCache()} onClearInvalidated={() => void clearInvalidated()} onExportCache={() => void exportCache()} onImportCache={(event) => void importCache(event)} onDeleteCacheEntry={(entry) => void deleteCache(entry)} onCheckToolchain={() => void checkToolchain()} onUseCacheChange={props.onUseCacheChange} onMaxCacheEntriesChange={props.onMaxCacheEntriesChange} onClearCache={props.onClearCache} onExportDiagnostics={props.onExportDiagnostics} />;
+  const body = activeMenu === "network" ? <SettingsNetworkPanel {...props} speedTesting={speedTesting} speedResults={speedResults} networkDiagnostics={networkDiagnostics} diagnosticsBusy={diagnosticsBusy} onTestSpeed={() => void testSpeed()} onTestNetwork={() => void testNetwork()} /> : activeMenu === "ai" ? <AiSettingsPanel {...props} /> : activeMenu === "strategy" ? <SettingsStrategyPanel {...props} /> : activeMenu === "input" ? <InputRulesPanel {...props} /> : activeMenu === "appearance" ? <SettingsAppearancePanel {...props} /> : activeMenu === "backup" ? <SettingsBackupPanel {...props} /> : <CacheSettingsPanel settings={props.settings} cacheEntries={cacheEntries} cacheBusy={cacheBusy} toolchainBusy={toolchainBusy} toolchainChecks={toolchainChecks} onLoadCache={() => void loadCache()} onClearInvalidated={() => void clearInvalidated()} onExportCache={() => void exportCache()} onImportCache={(event) => void importCache(event)} onDeleteCacheEntry={(entry) => void deleteCache(entry)} onCheckToolchain={() => void checkToolchain()} onMaxCacheEntriesChange={props.onMaxCacheEntriesChange} onClearCache={props.onClearCache} onExportDiagnostics={props.onExportDiagnostics} />;
   return <div className="settings-shell"><aside className="settings-menu" aria-label="设置分类菜单">{menus.map((item) => <button key={item.key} type="button" className={activeMenu === item.key ? "active" : ""} aria-pressed={activeMenu === item.key} onClick={() => setActiveMenu(item.key)}><strong>{item.label}</strong><small>{item.meta}</small></button>)}</aside><div className="settings-layout">{body}</div></div>;
 }

@@ -1,4 +1,4 @@
-import { PanelHeader, Toggle } from "./components";
+import { PanelHeader } from "./components";
 import { MAX_RESULT_FIELD_CHARS, MAX_TOKEN_CHARS, type MirrorSpeedResult, type NetworkDiagnostic } from "./utils";
 import { DEFAULT_PRIVATE_MIRROR, mirrors, type Settings } from "./types";
 
@@ -15,7 +15,6 @@ interface Props {
   onTokenChange: (value: string) => void;
   onTokenToggle: () => void;
   onClearToken: () => void;
-  onFullSearchChange: (value: boolean) => void;
   onSearchConcurrencyChange: (value: number) => void;
   onCranMirrorChange: (value: string) => void;
   onPrivateMirrorChange: (value: string) => void;
@@ -39,7 +38,6 @@ export function SettingsNetworkPanel({
   onTokenChange,
   onTokenToggle,
   onClearToken,
-  onFullSearchChange,
   onSearchConcurrencyChange,
   onCranMirrorChange,
   onPrivateMirrorChange,
@@ -64,10 +62,8 @@ export function SettingsNetworkPanel({
         <div className="secret-field"><input type={showToken ? "text" : "password"} value={settings.githubToken} onChange={(event) => onTokenChange(event.currentTarget.value)} placeholder="ghp_..." autoComplete="off" spellCheck={false} maxLength={MAX_TOKEN_CHARS} /><button type="button" onClick={onTokenToggle}>{showToken ? "隐藏" : "显示"}</button></div>
         {tokenConfigured && !settings.githubToken.trim() && <button type="button" className="text-button danger-text" onClick={onClearToken} disabled={settingsBusy}>清除已保存 Token</button>}
       </label>
-      <Toggle checked={settings.fullSearch} label="全量检索" description="命中 CRAN 或 Bioconductor 后仍继续查询 GitHub" onChange={onFullSearchChange} />
-      <div className="field" style={{ margin: "0 17px", marginTop: "12px" }}><span>搜索并发上限</span><small>同时检索的包数量（允许 1 到 12，默认 6；较高值更快但更容易触发限流）</small><input type="number" aria-label="搜索并发上限" min={1} max={12} value={settings.searchConcurrency} onChange={(event) => { const value = Number(event.currentTarget.value); if (Number.isFinite(value) && value >= 1 && value <= 12) onSearchConcurrencyChange(Math.floor(value)); }} /></div>
-    </section>
-    <section className="panel settings-panel">
+      <details className="sidebar-shortcuts" style={{ margin: "12px 17px" }}><summary style={{ listStyle: "none", cursor: "pointer", color: "var(--sidebar-summary-label)", fontSize: "13px", fontWeight: 600 }}>高级网络设置</summary><div className="field" style={{ margin: "12px 0 0" }}><span>搜索并发上限</span><small>同时检索的包数量（允许 1 到 12，默认 6；较高值更快但更容易触发限流）</small><input type="number" aria-label="搜索并发上限" min={1} max={12} value={settings.searchConcurrency} onChange={(event) => { const value = Number(event.currentTarget.value); if (Number.isFinite(value) && value >= 1 && value <= 12) onSearchConcurrencyChange(Math.floor(value)); }} /></div></details>
+    </section>    <section className="panel settings-panel">
       <PanelHeader step="镜像" title="CRAN 镜像" meta="实时影响脚本" />
       <div className="mirror-list">{mirrors.map((mirror) => <button key={mirror.value} className={settings.cranMirror === mirror.value ? "selected" : ""} aria-pressed={settings.cranMirror === mirror.value} onClick={() => onMirrorSelect(mirror.value)}><span>{mirror.label}</span><code>{mirror.value}</code></button>)}</div>
       <label className="field compact"><span>自定义镜像</span><input value={settings.cranMirror} onChange={(event) => onCranMirrorChange(event.currentTarget.value)} placeholder="https://cloud.r-project.org" maxLength={MAX_RESULT_FIELD_CHARS} /><small>使用 Posit Package Manager（RSPM）时，生成脚本会启用 R 的 binary 包类型；R 会按当前操作系统、架构和 R 版本选择预编译包，普通 CRAN 镜像仍保持默认行为。</small></label>

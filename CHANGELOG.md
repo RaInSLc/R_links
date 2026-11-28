@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## [2026-11-28 12:00:00 +08:00] - mod_UI 功能精简 P1：设置页收纳（可见设置项 -5、高级折叠与缓存操作收敛）
+
+- T10 开关 UI 归一（可见设置项 -5）：策略抽屉（工作台「配置策略」）成为安装策略开关唯一入口。设置页 `SettingsStrategyPanel` 删除条件安装/安装依赖/同步远程版本 3 个开关（留说明文案），`SettingsNetworkPanel` 删除全量检索开关，`CacheSettingsPanel` 删除使用包结果缓存开关；对应 props 与 `SettingsViewProps` 传递链同步清理。`onConditionalChange`/`onInstallDependenciesChange`/`onShowRemoteVersionChange`/`onFullSearchChange`/`onUseCacheChange` 经 grep 确认仍被工作台策略抽屉（7 开关齐全）使用，AppContent 传递链保留不动；`onVerifyInstallChange`/`onParallelInstallChange` 本就只在抽屉使用。
+- T11 数值/过滤项收进「高级」折叠（复用 `details/summary` 模式，数值组件与校验逻辑不动）：`InputRulesPanel` 空格分割/自定义排除正则/自定义排除关键词 3 项收进「高级过滤」，separators/去除引号/去除 c()/注释字符留在主层；`SettingsNetworkPanel` 搜索并发上限收进「高级网络设置」；`SettingsStrategyPanel` Archive 阈值收进「高级策略参数」、依赖深度/节点数收进「高级依赖参数」（仍随启用依赖解析条件渲染）；`CacheSettingsPanel` 最大缓存条数收进「高级缓存设置」。
+- T12 缓存操作收敛：主界面保留刷新列表/导出共享缓存/导入共享缓存/条目数与「清除缓存」；「清理失效项」与逐条「删除」按钮（含缓存条目列表）收进「高级缓存操作」折叠。后端三条清缓存命令（clear_package_cache/clear_invalidated_cache/delete_package_cache_entry）一个未删。
+- 测试同步：`App.test`「设置页策略开关」改经工作台策略抽屉切换并断言 save_settings 快照；`SettingsView.test` 缓存页改为断言「使用包结果缓存」开关不再存在（已收敛至抽屉）；`privateMirror.test` 删除已不存在的 onFullSearchChange 显式 prop。
+- 验证：`npm test -- --run` 22 文件 294 用例全过；`npm run build` 成功；`npm run check:size` 仍仅 2 个既有 WIP 红灯。
+
 ## [2026-11-28 11:44:00 +08:00] - mod_UI 功能精简 P1：五个策略开关统一为 settings 单一真值源
 
 - 根因：conditional/installDependencies/showRemoteVersion/verifyInstall/parallelInstall 五个开关存在双真值源——一套在 settings（持久化），一套是 AppContent 平行 useState（初值读 localStorage `rlinks_conditional` 等 5 键，脚本生成实际使用这套）。绕过 onXxxChange 的路径（如"恢复默认"走 replaceSettingsFromUser）只重置 settings 不动平行 state，造成两套真值漂移；其中 verifyInstall/parallelInstall 此前根本不在 Settings 结构里。

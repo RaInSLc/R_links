@@ -345,9 +345,10 @@ describe('App Component Input Validation', () => {
   it('设置页策略开关应保存完整最新设置快照', async () => {
     render(<App />);
 
-    fireEvent.click(screen.getByText('网络设置'));
-    fireEvent.click(screen.getByText('检索策略'));
-    fireEvent.click(screen.getByText('条件安装'));
+    // 策略开关 UI 已收敛：设置页不再有「条件安装」开关，统一在工作台「配置策略」抽屉中切换。
+    fireEvent.click(screen.getByText('配置策略'));
+    const drawer = await screen.findByRole('dialog', { name: '安装策略配置' });
+    fireEvent.click(within(drawer).getByText('条件安装'));
 
     await waitFor(() => {
       expect(tauriCore.invoke).toHaveBeenCalledWith('save_settings', expect.objectContaining({

@@ -293,14 +293,13 @@ describe('SettingsView Component', () => {
     ));
   });
 
-  it('缓存菜单中切换包结果缓存时应触发回调且不白屏', () => {
+  it('缓存菜单不再展示「使用包结果缓存」开关（已收敛至工作台策略抽屉）', () => {
     const props = createProps();
     render(<SettingsView {...props} />);
 
     fireEvent.click(screen.getByText('缓存'));
-    fireEvent.click(screen.getByText('使用包结果缓存'));
 
-    expect(props.onUseCacheChange).toHaveBeenCalledWith(false);
+    expect(screen.queryByText('使用包结果缓存')).not.toBeInTheDocument();
     expect(screen.getByText('包结果缓存')).toBeInTheDocument();
   });
 
