@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## [2026-11-28 11:44:00 +08:00] - mod_UI 功能精简 P1：五个策略开关统一为 settings 单一真值源
+
+- 根因：conditional/installDependencies/showRemoteVersion/verifyInstall/parallelInstall 五个开关存在双真值源——一套在 settings（持久化），一套是 AppContent 平行 useState（初值读 localStorage `rlinks_conditional` 等 5 键，脚本生成实际使用这套）。绕过 onXxxChange 的路径（如"恢复默认"走 replaceSettingsFromUser）只重置 settings 不动平行 state，造成两套真值漂移；其中 verifyInstall/parallelInstall 此前根本不在 Settings 结构里。
+- T07（Rust）：`settings_model.rs` 的 `Settings`/`Default`/`normalized()`/`PublicSettings`/`public_view()` 五处各新增 `verify_install`/`parallel_install`（均带 `#[serde(default)]`，旧 settings.json 缺字段回落 false，与 GenerateOptions 默认一致）；`settings_storage.rs` 的 `StoredSettings`/`into_settings`/`from_settings` 三处同步补齐（`#[serde(default = "default_false")]`，旧存档兼容）。
+- T08（前端类型镜像）：`types.ts` 的 `Settings`/`defaultSettings`、`utils-types.ts` 的 `PublicSettings`、`utils-sanitize.ts` 的 `sanitizePublicSettings`（safeBoolean 补齐）、`settingsSanitize.ts` 的 `sanitizeImportedSettings`（booleanValue 回退当前值）、`useSettings.ts` 的 `settingsFromPublicSettings` 五处同步加字段。
+- T09（真值源合一）：`AppContent.tsx` 删除 5 个平行 useState 及其 localStorage 读写（5 个 `rlinks_*` 旧键静默废弃，不迁移不删除），5 个值改从 settings 解构，setter 统一为 `updateAndPersistSettings` 单写路径（"恢复默认"从此自动覆盖五个开关）；`useScriptGeneration.ts` 删除 5 个独立布尔参数，改从 settings 解构（verifyInstall 解构为 appendVerify），invoke options 与两处依赖数组同步，120ms 防抖与 requestSeq 门控不变；`useAppActions` 接口不变（applyHistoryRecord 仍经 setter 恢复历史开关，现自动持久化）。
+- 测试锁定：新增 `settingsTruthSource.test.ts` 8 用例——sanitizePublicSettings 缺字段回落/透传、settingsFromPublicSettings 透传、sanitizeImportedSettings 回退语义、默认值契约、`replaceSettingsFromUser`（恢复默认）整份替换后五开关回默认值、脚本生成把 settings.verifyInstall 映射为 appendVerify；同步更新 `useSettings.test.ts`/`SettingsView.test.tsx`/`App.test.tsx`/`privateMirror.test.tsx`/`useSearch.test.ts` 的既有 fixture 与 mock（App.test 的 save_settings mock 改为回显保存快照，模拟真实后端行为）。
+- 验证：`npm test -- --run` 22 文件 294 用例全过（286 基线 + 8 新增，0 失败）；`npm run build` 成功；`cargo test -j 1` → 349 passed / 0 failed / 4 ignored（退出 0）；`npm run check:size` 仍仅剩 2 个既有 WIP 红灯。
+- 工作区约束：非 WIP 文件整文件暂存；`AppContent.tsx`/`utils-types.ts`/`utils-sanitize.ts`/`useSettings.ts`/`useSearch.test.ts`/`useSettings.test.ts` 按 hunk 级暂存（已核对 `git diff --cached` 不含 WIP 的 onDependencyGraphChange/onRetryResults/STATUS_VALUES/DependencyNode reason 等 hunk），既有 WIP 全部原样保留。
+
 ## [2026-11-28 11:28:00 +08:00] - mod_UI 功能精简 P0：报告按钮收纳与 A-Z 冗余按钮删除
 
 - `WorkspaceInputActions.tsx`：删除与「排序」按钮同绑 `sortInputAlphabetical` 的冗余「A-Z」按钮（输入区操作按钮 11 → 10，功能无损失）。

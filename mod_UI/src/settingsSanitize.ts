@@ -54,6 +54,8 @@ export function sanitizeImportedSettings(value: unknown, current: Settings): Set
     conditional: booleanValue(raw.conditional, current.conditional),
     installDependencies: booleanValue(raw.installDependencies, current.installDependencies),
     showRemoteVersion: booleanValue(raw.showRemoteVersion, current.showRemoteVersion),
+    verifyInstall: booleanValue(raw.verifyInstall, current.verifyInstall),
+    parallelInstall: booleanValue(raw.parallelInstall, current.parallelInstall),
     useCache: booleanValue(raw.useCache, current.useCache),
     maxCacheEntries: numberValue(raw.maxCacheEntries, current.maxCacheEntries, 1, 10000),
     useFilter: booleanValue(raw.useFilter, current.useFilter),

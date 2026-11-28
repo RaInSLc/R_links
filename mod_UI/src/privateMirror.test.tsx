@@ -65,7 +65,7 @@ describe('私有镜像安装策略', () => {
     const settings: Settings = { ...defaultSettings, privateMirror: 'http://mirror.local/rt' };
     renderHook(() => useScriptGeneration(
       'dplyr', 'r', defaultSettings.pipIndex, defaultSettings.condaChannels, 'privateMirror',
-      true, true, true, false, false, settings, '', [], false, vi.fn(),
+      settings, '', [], false, vi.fn(),
     ));
 
     await waitFor(() => expect(invoke).toHaveBeenCalledWith(

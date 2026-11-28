@@ -47,7 +47,7 @@ describe('useSearch Hook', () => {
     const results: any[] = [];
     const channels: string[] = [];
     const hook = renderHook(({ settings }) => useScriptGeneration(
-      'dplyr', 'r', '', channels, 'auto', false, false, true, false, false,
+      'dplyr', 'r', '', channels, 'auto',
       settings, '', results, false, status,
     ), { initialProps: { settings: defaultSettings } });
     try {

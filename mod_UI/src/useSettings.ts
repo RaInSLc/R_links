@@ -59,6 +59,8 @@ export function settingsFromPublicSettings(publicSettings: PublicSettings): Sett
     conditional: publicSettings.conditional,
     installDependencies: publicSettings.installDependencies,
     showRemoteVersion: publicSettings.showRemoteVersion,
+    verifyInstall: publicSettings.verifyInstall,
+    parallelInstall: publicSettings.parallelInstall,
     useCache: publicSettings.useCache,
     maxCacheEntries: publicSettings.maxCacheEntries,
     useFilter: publicSettings.useFilter,

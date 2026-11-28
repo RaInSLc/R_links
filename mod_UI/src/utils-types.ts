@@ -44,6 +44,8 @@ export interface PublicSettings {
   conditional: boolean;
   installDependencies: boolean;
   showRemoteVersion: boolean;
+  verifyInstall: boolean;
+  parallelInstall: boolean;
   useCache: boolean;
   maxCacheEntries: number;
   useFilter: boolean;

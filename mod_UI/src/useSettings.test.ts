@@ -98,7 +98,7 @@ describe('useSettings', () => {
   });
 
   it('清除 Token 不覆盖其他界面设置', async () => {
-    const publicSettings = { proxy: '', githubTokenConfigured: false, cranMirror: 'https://cloud.r-project.org/', fullSearch: false, searchConcurrency: 8, archiveGithubMajorGap: 2, conditional: true, installDependencies: true, showRemoteVersion: true, useCache: true, maxCacheEntries: 1000, useFilter: true, resolveDependencies: false, maxDependencyDepth: 4, includeLightDependencies: true, maxDependencyNodes: 250, pinnedMethods: ['auto', 'base', 'biocManager', 'github'] };
+    const publicSettings = { proxy: '', githubTokenConfigured: false, cranMirror: 'https://cloud.r-project.org/', fullSearch: false, searchConcurrency: 8, archiveGithubMajorGap: 2, conditional: true, installDependencies: true, showRemoteVersion: true, verifyInstall: false, parallelInstall: false, useCache: true, maxCacheEntries: 1000, useFilter: true, resolveDependencies: false, maxDependencyDepth: 4, includeLightDependencies: true, maxDependencyNodes: 250, pinnedMethods: ['auto', 'base', 'biocManager', 'github'] };
     vi.mocked(tauriCore.invoke).mockImplementation(async (cmd) => {
       if (cmd === 'load_settings') return { ...publicSettings, resolveDependencies: true, maxDependencyDepth: 2, includeLightDependencies: false, maxDependencyNodes: 100 };
       if (cmd === 'clear_github_token') return publicSettings;
@@ -220,6 +220,8 @@ describe('settingsFromPublicSettings 字段映射完备性', () => {
     conditional: false,
     installDependencies: false,
     showRemoteVersion: false,
+    verifyInstall: true,
+    parallelInstall: false,
     useCache: false,
     maxCacheEntries: 4321,
     useFilter: false,

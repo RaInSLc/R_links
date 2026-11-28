@@ -22,6 +22,8 @@ describe('SettingsView Component', () => {
       conditional: true,
       installDependencies: true,
       showRemoteVersion: true,
+      verifyInstall: false,
+      parallelInstall: false,
       useCache: true,
       maxCacheEntries: 1000,
       useFilter: true,

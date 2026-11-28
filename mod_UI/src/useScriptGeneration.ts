@@ -9,11 +9,6 @@ export function useScriptGeneration(
   pipIndex: string,
   condaChannels: string[],
   method: Method,
-  conditional: boolean,
-  installDependencies: boolean,
-  showRemoteVersion: boolean,
-  verifyInstall: boolean,
-  parallelInstall: boolean,
   settings: Settings,
   rBinaryMirror: string,
   results: SearchResult[],
@@ -23,7 +18,12 @@ export function useScriptGeneration(
   const [script, setScriptState] = useState("等待输入...");
   const latestScriptRef = useRef("等待输入...");
   const requestSeq = useRef(0);
-  const { cranMirror, privateMirror, rLibPath, archiveGithubMajorGap } = settings;
+  // 真值源统一：5 个策略开关全部来自 settings 单一真值源，不再接收独立参数。
+  const {
+    conditional, installDependencies, showRemoteVersion,
+    verifyInstall: appendVerify, parallelInstall,
+    cranMirror, privateMirror, rLibPath, archiveGithubMajorGap,
+  } = settings;
 
   function setScript(next: string) {
     latestScriptRef.current = next;
@@ -34,7 +34,7 @@ export function useScriptGeneration(
     latestScriptRef.current = "";
   }, [
     input, ecosystem, pipIndex, condaChannels, method, conditional,
-    installDependencies, showRemoteVersion, verifyInstall, parallelInstall,
+    installDependencies, showRemoteVersion, appendVerify, parallelInstall,
     cranMirror, privateMirror, rLibPath, archiveGithubMajorGap, rBinaryMirror, results, inputTooLarge,
   ]);
 
@@ -63,7 +63,7 @@ export function useScriptGeneration(
           method, conditional, installDependencies,
           mirror: ecosystem === "r-binary" ? rBinaryMirror : cranMirror,
           privateMirror,
-          rLibPath, archiveGithubMajorGap, appendVerify: verifyInstall, parallelInstall,
+          rLibPath, archiveGithubMajorGap, appendVerify, parallelInstall,
         },
         results,
         showRemoteVersion,
@@ -76,7 +76,7 @@ export function useScriptGeneration(
     return () => { active = false; window.clearTimeout(timer); };
   }, [
     input, ecosystem, pipIndex, condaChannels, method, conditional,
-    installDependencies, showRemoteVersion, verifyInstall, parallelInstall,
+    installDependencies, showRemoteVersion, appendVerify, parallelInstall,
     cranMirror, privateMirror, rLibPath, archiveGithubMajorGap, rBinaryMirror, results, inputTooLarge, setStatus,
   ]);
 

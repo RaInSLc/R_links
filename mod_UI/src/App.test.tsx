@@ -28,10 +28,13 @@ describe('App Component Input Validation', () => {
         writeText: vi.fn().mockResolvedValue(undefined),
       },
     });
-    vi.mocked(tauriCore.invoke).mockImplementation(async (cmd) => {
+    vi.mocked(tauriCore.invoke).mockImplementation(async (cmd, args) => {
       if (cmd === 'load_history') return [];
       if (cmd === 'load_input_rules') return { separators: [','], commentChars: ['#'], stripQuotes: true, stripCParens: true, splitSpaces: false };
       if (cmd === 'load_settings') return { proxy: '', githubToken: '', cranMirror: '', fullSearch: false, searchConcurrency: 6, archiveGithubMajorGap: 1, conditional: true, installDependencies: true, showRemoteVersion: true, useCache: true, maxCacheEntries: 1000, useFilter: true, resolveDependencies: true, maxDependencyDepth: 2, includeLightDependencies: false, maxDependencyNodes: 100, pinnedMethods: ['auto', 'base', 'biocManager', 'github'] };
+      // 策略开关真值源统一后，切换开关会立即走 save_settings 持久化；
+      // 回显保存快照，模拟真实后端"保存成功即返回生效设置"的行为。
+      if (cmd === 'save_settings') return { ...((args as Record<string, unknown> | undefined)?.settings as Record<string, unknown> | undefined ?? {}) };
       if (cmd === 'generate_script') return 'install.packages("ggplot2")';
       if (cmd === 'inspect_updater_config') {
         return {

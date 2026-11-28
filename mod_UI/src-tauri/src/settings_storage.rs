@@ -72,6 +72,10 @@ pub(crate) struct StoredSettings {
     install_dependencies: bool,
     #[serde(default = "default_true")]
     show_remote_version: bool,
+    #[serde(default = "default_false")]
+    verify_install: bool,
+    #[serde(default = "default_false")]
+    parallel_install: bool,
     #[serde(default = "default_true")]
     use_cache: bool,
     #[serde(default = "default_max_cache_entries")]
@@ -134,6 +138,8 @@ impl StoredSettings {
             conditional: self.conditional,
             install_dependencies: self.install_dependencies,
             show_remote_version: self.show_remote_version,
+            verify_install: self.verify_install,
+            parallel_install: self.parallel_install,
             use_cache: self.use_cache,
             max_cache_entries: self.max_cache_entries,
             use_filter: self.use_filter,
@@ -166,6 +172,8 @@ impl StoredSettings {
             conditional: s.conditional,
             install_dependencies: s.install_dependencies,
             show_remote_version: s.show_remote_version,
+            verify_install: s.verify_install,
+            parallel_install: s.parallel_install,
             use_cache: s.use_cache,
             max_cache_entries: s.max_cache_entries,
             use_filter: s.use_filter,

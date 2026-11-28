@@ -24,11 +24,6 @@ export function AppContent() {
   const [rBinaryMirror, setRBinaryMirror] = useState(() => localStorage.getItem("rlinks_r_binary_mirror") || "https://packagemanager.posit.co/cran/latest");
   const [copyWithLineNumbers, setCopyWithLineNumbers] = useState(false);
   const [method, setMethod] = useState<Method>(() => (localStorage.getItem("rlinks_method") as Method) || "auto");
-  const [conditional, setConditionalState] = useState(() => localStorage.getItem("rlinks_conditional") !== "0");
-  const [installDependencies, setInstallDependenciesState] = useState(() => localStorage.getItem("rlinks_install_deps") !== "0");
-  const [showRemoteVersion, setShowRemoteVersionState] = useState(() => localStorage.getItem("rlinks_show_remote_version") !== "0");
-  const [verifyInstall, setVerifyInstallState] = useState(() => localStorage.getItem("rlinks_verify_install") === "1");
-  const [parallelInstall, setParallelInstallState] = useState(() => localStorage.getItem("rlinks_parallel_install") === "1");
   const [status, setStatus] = useState("就绪");
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateState, setUpdateState] = useState<UpdateState>("idle");
@@ -59,6 +54,20 @@ export function AppContent() {
     enqueueHistorySave, copyHistoryRecord, deleteHistoryRecord, deleteHistoryRecords,
     clearAllHistory, importHistoryFile,
   } = historyHook;
+  // P1 真值源统一：conditional/installDependencies/showRemoteVersion/verifyInstall/parallelInstall
+  // 五个开关以 settings 为单一真值源（旧 localStorage rlinks_* 5 键静默废弃，不迁移不删除）。
+  // "恢复默认"（replaceSettingsFromUser）整份替换 settings，因此现在能同步覆盖这五个开关。
+  const { conditional, installDependencies, showRemoteVersion, verifyInstall, parallelInstall } = settings;
+  const updateAndPersistSettings = (update: (current: Settings) => Settings) => {
+    let next: Settings | undefined;
+    updateSettingsFromUser((current) => (next = update(current)));
+    if (next) void persistSettings(next);
+  };
+  const setConditional = (value: boolean) => updateAndPersistSettings((current) => ({ ...current, conditional: value }));
+  const setInstallDependencies = (value: boolean) => updateAndPersistSettings((current) => ({ ...current, installDependencies: value }));
+  const setShowRemoteVersion = (value: boolean) => updateAndPersistSettings((current) => ({ ...current, showRemoteVersion: value }));
+  const setVerifyInstall = (value: boolean) => updateAndPersistSettings((current) => ({ ...current, verifyInstall: value }));
+  const setParallelInstall = (value: boolean) => updateAndPersistSettings((current) => ({ ...current, parallelInstall: value }));
   const latestInputRef = useRef(localStorage.getItem("rlinks_input") || ""); const copyWithLineNumbersRef = useRef(false);
   useEffect(() => { copyWithLineNumbersRef.current = copyWithLineNumbers; }, [copyWithLineNumbers]);
   const packageCount = useMemo(() => activeInputLineCount(input, inputRules), [input, inputRules]);
@@ -68,11 +77,10 @@ export function AppContent() {
   const resultSuggestions = useMemo(() => buildResultSmartSuggestions(results, { fullSearch: settings.fullSearch, searching }), [results, settings.fullSearch, searching]);
   const uniqueFoundCount = useMemo(() => new Set(results.filter((result) => result.found).map((result) => result.package)).size, [results]);
   const { script, latestScriptRef, requestSeq, setScript } = useScriptGeneration(
-    input, ecosystem, pipIndex, condaChannels, method, conditional,
-    installDependencies, showRemoteVersion, verifyInstall, parallelInstall,
+    input, ecosystem, pipIndex, condaChannels, method,
     settings, rBinaryMirror, results, inputTooLarge, setStatus,
   );
-  const actions = useAppActions({ view, setView, input, setInput, inputProfile, inputRules, inputTooLarge, method, setMethod, ecosystem, pipIndex, rBinaryMirror, conditional, setConditional: (v) => { setConditionalState(v); localStorage.setItem("rlinks_conditional", v ? "1" : "0"); }, installDependencies, setInstallDependencies: (v) => { setInstallDependenciesState(v); localStorage.setItem("rlinks_install_deps", v ? "1" : "0"); }, showRemoteVersion, setShowRemoteVersion: (v) => { setShowRemoteVersionState(v); localStorage.setItem("rlinks_show_remote_version", v ? "1" : "0"); }, verifyInstall, setVerifyInstall: (v) => { setVerifyInstallState(v); localStorage.setItem("rlinks_verify_install", v ? "1" : "0"); }, settings, updateAndPersistSettings: (update) => { let next: Settings | undefined; updateSettingsFromUser((current) => (next = update(current))); if (next) void persistSettings(next); }, searching, searchingRef, hasSearchEvidenceRef, latestInputRef, latestScriptRef, copyWithLineNumbersRef, setLogs, setStatus, requestSeq, setScript, startSearch, startBinarySearch, startMultiEcosystemSearch, stopSearch, sanitizeHistoryList, enqueueHistorySave, copyHistoryRecord, deleteHistoryRecord, clearAllHistory, setInputRulesBusy });
+  const actions = useAppActions({ view, setView, input, setInput, inputProfile, inputRules, inputTooLarge, method, setMethod, ecosystem, pipIndex, rBinaryMirror, conditional, setConditional, installDependencies, setInstallDependencies, showRemoteVersion, setShowRemoteVersion, verifyInstall, setVerifyInstall, settings, updateAndPersistSettings, searching, searchingRef, hasSearchEvidenceRef, latestInputRef, latestScriptRef, copyWithLineNumbersRef, setLogs, setStatus, requestSeq, setScript, startSearch, startBinarySearch, startMultiEcosystemSearch, stopSearch, sanitizeHistoryList, enqueueHistorySave, copyHistoryRecord, deleteHistoryRecord, clearAllHistory, setInputRulesBusy });
   useEffect(() => { localStorage.setItem("rlinks_input", input); localStorage.setItem("rlinks_method", method); }, [input, method]);
   useEffect(() => {
     // 后端返回的过滤规则必须先在边界处补齐并校验：缺字段的对象会被后续预览逻辑读取，
@@ -159,11 +167,6 @@ export function AppContent() {
       setCheckingUpdate(false);
     }
   };
-  const updateAndPersistSettings = (update: (current: Settings) => Settings) => {
-    let next: Settings | undefined;
-    updateSettingsFromUser((current) => (next = update(current)));
-    if (next) void persistSettings(next);
-  };
   const checkedProps: AppPagesProps = {
     view, setView, status, searching, packageCount, results, history, historySearch,
     foundCount: uniqueFoundCount,
@@ -185,7 +188,7 @@ export function AppContent() {
     onCondaChannelsChange: (value) => { setCondaChannels(value); localStorage.setItem("rlinks_conda_channels", value.join("\n")); updateAndPersistSettings((current) => ({ ...current, condaChannels: value })); },
     onRBinaryMirrorChange: (value) => { setRBinaryMirror(value); localStorage.setItem("rlinks_r_binary_mirror", value); },
     onPinnedMethodsChange: (value) => updateAndPersistSettings((current) => ({ ...current, pinnedMethods: value })),
-    onApplySmartSuggestion: (suggestion) => { if (suggestion.action === "enableVerify") setVerifyInstallState(true); else if (suggestion.value) actions.acceptInputValue(suggestion.value, "manual"); setStatus(`已应用智能建议：${suggestion.title}`); },
+    onApplySmartSuggestion: (suggestion) => { if (suggestion.action === "enableVerify") setVerifyInstall(true); else if (suggestion.value) actions.acceptInputValue(suggestion.value, "manual"); setStatus(`已应用智能建议：${suggestion.title}`); },
     onClearLogs: () => setLogs([]), onStatusChange: setStatus,
     onProxyChange: (value) => acceptSettingValue("proxy", value), onTokenChange: (value) => acceptSettingValue("githubToken", value), onTokenToggle: () => setShowToken((value) => !value), onClearToken: clearSavedToken,
     onAiEnabledChange: (value) => updateAndPersistSettings((current) => ({ ...current, aiEnabled: value })),
@@ -199,11 +202,11 @@ export function AppContent() {
     onUseCacheChange: (value) => updateAndPersistSettings((current) => ({ ...current, useCache: value })),
     onUseFilterChange: (value) => updateAndPersistSettings((current) => ({ ...current, useFilter: value })),
     onMaxCacheEntriesChange: (value) => updateAndPersistSettings((current) => ({ ...current, maxCacheEntries: value })),
-    onConditionalChange: (value) => { setConditionalState(value); localStorage.setItem("rlinks_conditional", value ? "1" : "0"); updateAndPersistSettings((current) => ({ ...current, conditional: value })); },
-    onInstallDependenciesChange: (value) => { setInstallDependenciesState(value); localStorage.setItem("rlinks_install_deps", value ? "1" : "0"); updateAndPersistSettings((current) => ({ ...current, installDependencies: value })); },
-    onShowRemoteVersionChange: (value) => { setShowRemoteVersionState(value); localStorage.setItem("rlinks_show_remote_version", value ? "1" : "0"); updateAndPersistSettings((current) => ({ ...current, showRemoteVersion: value })); },
-    onVerifyInstallChange: (value) => { setVerifyInstallState(value); localStorage.setItem("rlinks_verify_install", value ? "1" : "0"); updateAndPersistSettings((current) => ({ ...current, verifyInstall: value })); },
-    onParallelInstallChange: (value) => { setParallelInstallState(value); localStorage.setItem("rlinks_parallel_install", value ? "1" : "0"); updateAndPersistSettings((current) => ({ ...current, parallelInstall: value })); },
+    onConditionalChange: setConditional,
+    onInstallDependenciesChange: setInstallDependencies,
+    onShowRemoteVersionChange: setShowRemoteVersion,
+    onVerifyInstallChange: setVerifyInstall,
+    onParallelInstallChange: setParallelInstall,
     onCopyWithLineNumbersChange: setCopyWithLineNumbers,
     onCranMirrorChange: (value) => acceptSettingValue("cranMirror", value),
     onPrivateMirrorChange: (value) => acceptSettingValue("privateMirror", value),

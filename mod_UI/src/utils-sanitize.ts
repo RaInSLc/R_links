@@ -323,6 +323,8 @@ export function sanitizePublicSettings(value: unknown): PublicSettings {
     conditional: safeBoolean(s.conditional),
     installDependencies: safeBoolean(s.installDependencies),
     showRemoteVersion: safeBoolean(s.showRemoteVersion),
+    verifyInstall: safeBoolean(s.verifyInstall),
+    parallelInstall: safeBoolean(s.parallelInstall),
     useCache: safeBoolean(s.useCache),
     maxCacheEntries: clampedInteger(s.maxCacheEntries, 1, 10_000, 1000),
     useFilter: safeBoolean(s.useFilter),

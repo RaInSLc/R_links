@@ -21,6 +21,12 @@ pub struct Settings {
     pub conditional: bool,
     pub install_dependencies: bool,
     pub show_remote_version: bool,
+    /// 安装后验证；旧 settings.json 缺字段时回落 false（与 GenerateOptions.append_verify 默认一致）。
+    #[serde(default)]
+    pub verify_install: bool,
+    /// 并行安装；旧 settings.json 缺字段时回落 false。
+    #[serde(default)]
+    pub parallel_install: bool,
     pub use_cache: bool,
     pub max_cache_entries: usize,
     pub use_filter: bool,
@@ -77,6 +83,10 @@ pub struct PublicSettings {
     pub conditional: bool,
     pub install_dependencies: bool,
     pub show_remote_version: bool,
+    #[serde(default)]
+    pub verify_install: bool,
+    #[serde(default)]
+    pub parallel_install: bool,
     pub use_cache: bool,
     pub max_cache_entries: usize,
     pub use_filter: bool,
@@ -114,6 +124,8 @@ impl Default for Settings {
             conditional: true,
             install_dependencies: true,
             show_remote_version: true,
+            verify_install: false,
+            parallel_install: false,
             use_cache: true,
             max_cache_entries: 1000,
             use_filter: true,
@@ -146,6 +158,8 @@ impl Settings {
             conditional: self.conditional,
             install_dependencies: self.install_dependencies,
             show_remote_version: self.show_remote_version,
+            verify_install: self.verify_install,
+            parallel_install: self.parallel_install,
             use_cache: self.use_cache,
             max_cache_entries: self.max_cache_entries.clamp(1, 10000),
             use_filter: self.use_filter,
@@ -182,6 +196,8 @@ impl Settings {
             conditional: self.conditional,
             install_dependencies: self.install_dependencies,
             show_remote_version: self.show_remote_version,
+            verify_install: self.verify_install,
+            parallel_install: self.parallel_install,
             use_cache: self.use_cache,
             max_cache_entries: self.max_cache_entries,
             use_filter: self.use_filter,

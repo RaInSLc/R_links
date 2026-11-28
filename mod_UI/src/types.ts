@@ -32,6 +32,10 @@ export interface Settings {
   conditional: boolean;
   installDependencies: boolean;
   showRemoteVersion: boolean;
+  /** 安装后验证（映射 GenerateOptions.appendVerify）；settings 单一真值源。 */
+  verifyInstall: boolean;
+  /** 并行安装；settings 单一真值源。 */
+  parallelInstall: boolean;
   useCache: boolean;
   maxCacheEntries: number;
   useFilter: boolean;
@@ -86,6 +90,8 @@ export const defaultSettings: Settings = {
   conditional: true,
   installDependencies: true,
   showRemoteVersion: true,
+  verifyInstall: false,
+  parallelInstall: false,
   useCache: true,
   maxCacheEntries: 1000,
   useFilter: true,
