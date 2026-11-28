@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## [2026-11-28 12:00:30 +08:00] - mod_UI 功能精简 P1：devtools/version 安装策略默认隐藏（method 9 → 7 可见）
+
+- 语义：默认隐藏不是删除。`Method` 联合类型、`GenerateOptions`、历史记录反推链与 Rust `normalize_pinned_methods` 白名单（9 个全保留）均不动；旧 settings.json 残留的 devtools/version pin 不被过滤，兼容旧配置。
+- `types.ts`：methods 数组项新增展示标记 `hidden?: boolean`（devtools/version 标 true，注释说明与 remotes/同步远程版本语义重叠）；导出 `visibleMethods = methods.filter(!hidden)`。
+- `WorkspaceStrategyPanel.tsx`：策略抽屉方法卡片与 pin chips 改用 `visibleMethods` 渲染（可见 9 → 7）；主面板常用策略网格对 `pinnedMethods` 中的 hidden 项跳过渲染（不崩溃、方法值仍合法）。
+- `settingsSanitize` 导入校验仍用完整 `methods`（9 个）——旧配置含 devtools/version 时导入不报错。
+- 验证：`npm test -- --run` 294 用例全过；`npm run build` 成功；`npm run check:size` 仅 2 个既有 WIP 红灯。
+
 ## [2026-11-28 12:00:00 +08:00] - mod_UI 功能精简 P1：设置页收纳（可见设置项 -5、高级折叠与缓存操作收敛）
 
 - T10 开关 UI 归一（可见设置项 -5）：策略抽屉（工作台「配置策略」）成为安装策略开关唯一入口。设置页 `SettingsStrategyPanel` 删除条件安装/安装依赖/同步远程版本 3 个开关（留说明文案），`SettingsNetworkPanel` 删除全量检索开关，`CacheSettingsPanel` 删除使用包结果缓存开关；对应 props 与 `SettingsViewProps` 传递链同步清理。`onConditionalChange`/`onInstallDependenciesChange`/`onShowRemoteVersionChange`/`onFullSearchChange`/`onUseCacheChange` 经 grep 确认仍被工作台策略抽屉（7 开关齐全）使用，AppContent 传递链保留不动；`onVerifyInstallChange`/`onParallelInstallChange` 本就只在抽屉使用。

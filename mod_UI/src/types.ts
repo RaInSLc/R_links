@@ -124,6 +124,8 @@ export const methods: Array<{
   id: Method;
   title: string;
   description: string;
+  /** 展示层默认隐藏标记：hidden 项不出现在策略抽屉方法卡片与 pin chips 中（默认隐藏≠删除，Method 联合类型与后端白名单均保留）。 */
+  hidden?: boolean;
 }> = [
   { id: "auto", title: "智能路由", description: "根据检索结果自动选择来源" },
   { id: "privateMirror", title: "私有镜像", description: "CRAN/Bioc/GitHub 统一走私有镜像" },
@@ -131,10 +133,14 @@ export const methods: Array<{
   { id: "biocManager", title: "Bioconductor", description: "BiocManager::install" },
   { id: "github", title: "GitHub", description: "remotes::install_github" },
   { id: "remotes", title: "远程地址", description: "remotes::install_url" },
-  { id: "devtools", title: "devtools", description: "devtools::install_url" },
-  { id: "version", title: "版本查询", description: "packageVersion" },
+  // devtools/version 与 remotes::install_url（远程地址）+ 同步远程版本开关语义重叠，默认隐藏。
+  { id: "devtools", title: "devtools", description: "devtools::install_url", hidden: true },
+  { id: "version", title: "版本查询", description: "packageVersion", hidden: true },
   { id: "checkSystem", title: "包加载检测", description: "批量检测安装与加载报错" },
 ];
+
+/** 策略抽屉默认展示的方法（不含 hidden 标记项）；method 9 → 7 可见。 */
+export const visibleMethods = methods.filter((method) => !method.hidden);
 
 export const mirrors = [
   { label: "Posit Cloud", value: "https://cloud.r-project.org" },
