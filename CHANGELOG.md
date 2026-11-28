@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## [2026-11-28 11:22:00 +08:00] - mod_UI 功能精简 P0：删除死代码命令 execute_r_script 与 ai_chat
+
+- 范围：注册表命令数 40 → 38。删除 `commands_settings::execute_r_script`（应用内唯一的本地任意 R 代码执行原语，无 UI 入口、无调用者，属安全面收缩）与 `commands_ai::ai_chat`（无前端调用者，职责已被 `ai_analyze_search` 覆盖）。
+- `commands_settings.rs`：删除 `ScriptExecutionResult` 结构、`execute_r_script` 函数及 `MAX_RSCRIPT_BYTES`/`std::process::{Command, Stdio}` 导入；`state.rs`：删除仅被该函数使用的 `MAX_RSCRIPT_BYTES` 常量；`commands_ai.rs`：删除 `ai_chat` 函数及随之不再使用的 `AiMessage` 导入，`require_ai_enabled`（`ai_analyze_search` 仍用）与 `AiChatResult` 导入保留。
+- 验证：`npm test -- --run` 21 文件 286 用例全过（与改动前基线一致）；`npm run build` 成功；`cargo test -j 1` → 349 passed / 0 failed / 4 ignored（退出 0，0 警告）；`npm run check:size` 仅剩 2 个既有 WIP 红灯（`integration_baselines.rs` 633 行、`search_http_shared_tests.rs` 623 行，与本轮无关），本轮触碰的 `ReportActions.tsx` 超 200 字符行由基线 7 降至 1。
+- 工作区约束：仅暂存本任务 4 个文件的改动，既有「依赖重试」WIP（约 40 个 M 文件与未跟踪文件）未触碰、未暂存。
+
 ## [2026-11-27 13:55:00 +08:00] - 0.2.42 打包归档与固定名 portable 产物
 
 - 范围：版本号 0.2.41 → 0.2.42（`mod_UI/package.json`、`mod_UI/package-lock.json` 顶层与 `packages[""]` 两处、`mod_UI/src-tauri/tauri.conf.json`、`mod_UI/src-tauri/Cargo.toml`、`mod_UI/src-tauri/Cargo.lock` 的 `mod_ui` 条目，共 5 文件 6 处同步）；`mod_UI/scripts/build_local.mjs` 新增固定名 portable 复制与 `portable-latest.txt` 元信息输出。

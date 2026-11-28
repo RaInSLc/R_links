@@ -6,7 +6,6 @@ use std::sync::{
 use std::time::{Duration, Instant};
 
 pub(crate) const MAX_JS_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
-pub(crate) const MAX_RSCRIPT_BYTES: usize = 64 * 1024;
 pub(crate) const MAX_BROWSER_OPEN_REQUESTS: usize = 30;
 pub(crate) const BROWSER_OPEN_WINDOW: Duration = Duration::from_secs(60);
 

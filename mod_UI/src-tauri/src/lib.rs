@@ -73,13 +73,11 @@ pub fn run() {
             commands_diagnostics::test_mirror_speed,
             commands_diagnostics::test_network_connection,
             commands_settings::check_system_toolchain,
-            commands_settings::execute_r_script,
             commands_diagnostics::fetch_reverse_dependencies,
             commands_diagnostics::inspect_updater_config,
             commands_cache::load_cached_results,
             commands_cache::rate_cache_result,
             commands_ai::ai_test_connection,
-            commands_ai::ai_chat,
             commands_ai::ai_analyze_search,
             commands_settings_runtime::clear_ai_api_key
         ])
