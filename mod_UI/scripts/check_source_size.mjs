@@ -27,7 +27,7 @@ const COMMENT_PREFIXES = ["//", "/*", "*", "*/"];
  */
 const MAX_LINE_CHAR_BASELINE = {
   "src-tauri/src/search_multi.rs": 1,
-  "src/AppContent.tsx": 12,
+  "src/AppContent.tsx": 6,
   "src/AppPages.tsx": 7,
   "src/CacheSettingsPanel.tsx": 6,
   "src/DependencyViews.tsx": 14,

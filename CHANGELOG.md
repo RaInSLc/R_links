@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## [2026-11-28 12:17:00 +08:00] - mod_UI：useAppActions 参数对象拆行修复 max-len warning（QA 收尾）
+
+- `AppContent.tsx` useAppActions 调用参数对象由单行 683 字符拆为每属性一行（42 个顶层属性、-1/+44 行），属性顺序与闭包内容逐字不变，仅加换行缩进；`git show 046f7ec^` 核对该行开工前仅 70 字符，系 56059fd 真值源统一时引入。
+- `scripts/check_source_size.mjs` 棘轮基线：AppContent.tsx 超 200 字符行 12 → 6（拆行后实测 6，只降不升）；该文件为 WIP，用「HEAD+纯本任务编辑」patch 法 hunk 级暂存，WIP 的 ReportOverview/ReportView 基线改动未混入（staged grep 0 命中）。
+- 验证：`npm run lint` 退出 0（0 error / 0 warning）；`npm test -- --run` 294/294；`npm run build` 成功；`npm run check:size` 仅剩 2 个既有 WIP 红灯。AppContent.tsx 暂存内容 grep 复核 WIP hunk（onDependencyGraphChange/onRetryResults）0 命中。
+
 ## [2026-11-28 12:05:00 +08:00] - mod_UI 功能精简 P1：报告页诊断展示收进折叠区
 
 - `ReportOverview.tsx`：检索耗时分解收进 `<details>` 折叠（summary 含"后端真实阶段计时"说明）；任务摘要/智能建议/失败分类主层展示不动。WIP 的 `FailureDetails` 行（import 与组件替换）未触碰、未暂存——staged 内容经 `git diff --cached` 逐行核对：仅含耗时分解 hunk，failure-breakdown 行在 HEAD 语境中完整保留。
