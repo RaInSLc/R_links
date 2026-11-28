@@ -161,10 +161,11 @@ export function DependencyGraphView({ graph }: { graph: DependencyGraph }) {
                 <div><strong>重子依赖：</strong><code>{selectedNode.heavyDependencyCount}</code></div>
                 <div><strong>解析状态：</strong><span style={{ color: selectedNode.status === "resolved" ? "green" : "red" }}>{selectedNode.status === "resolved" ? "已解析" : "解析失败"}</span></div>
               </div>
-              <div style={{ marginTop: "12px", borderTop: "1px solid var(--line)", paddingTop: "10px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}><strong style={{ fontSize: "12px" }}>反向依赖分析 (CRAN)</strong><button className="button ghost" style={{ padding: "2px 8px", fontSize: "11px", height: "auto", minHeight: "auto" }} onClick={() => void fetchReverseDeps(selectedNode.package)} disabled={reverseDepsLoading}>{reverseDepsLoading ? "加载中..." : "刷新"}</button></div>
+              <details style={{ marginTop: "12px", borderTop: "1px solid var(--line)", paddingTop: "10px" }}>
+                <summary style={{ listStyle: "none", cursor: "pointer", fontSize: "12px", fontWeight: 600 }}>反向依赖分析 (CRAN)</summary>
+                <div style={{ display: "flex", justifyContent: "flex-end", margin: "8px 0" }}><button className="button ghost" style={{ padding: "2px 8px", fontSize: "11px", height: "auto", minHeight: "auto" }} onClick={() => void fetchReverseDeps(selectedNode.package)} disabled={reverseDepsLoading}>{reverseDepsLoading ? "加载中..." : "刷新"}</button></div>
                 {reverseDeps ? <div style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px" }}><div><span style={{ color: "var(--muted)" }}>反向 Depends:</span> <strong>{reverseDeps.depends}</strong></div><div><span style={{ color: "var(--muted)" }}>反向 Imports:</span> <strong>{reverseDeps.imports}</strong></div><div><span style={{ color: "var(--muted)" }}>反向 Suggests:</span> <strong>{reverseDeps.suggests}</strong></div><div><span style={{ color: "var(--muted)" }}>反向 LinkingTo:</span> <strong>{reverseDeps.linkingTo}</strong></div></div> : reverseDepsLoading ? <span style={{ color: "var(--muted)", fontSize: "12px" }}>正在查询 CRAN...</span> : <span style={{ color: "var(--muted)", fontSize: "12px" }}>非 CRAN 包或查询失败</span>}
-              </div>
+              </details>
             </div>
           ) : <div style={{ color: "#999", textAlign: "center", paddingTop: "60px" }}>点击图谱节点查看详细信息</div>}
         </div>
@@ -190,7 +191,10 @@ export function DependencyListView({ graph }: { graph: DependencyGraph }) {
 
   return (
     <div className="dep-list-container">
-      {diagnostics.length > 0 && <div className="notice warning" style={{ marginBottom: "12px" }}><strong>依赖诊断</strong>{diagnostics.map((diagnostic) => <div key={`${diagnostic.type}-${diagnostic.packages.join("-")}`}>{diagnostic.detail}</div>)}</div>}
+      {diagnostics.length > 0 && <details className="sidebar-shortcuts" style={{ marginBottom: "12px" }}>
+        <summary style={{ listStyle: "none", cursor: "pointer", color: "var(--sidebar-summary-label)", fontSize: "13px", fontWeight: 600 }}>依赖诊断（{diagnostics.length} 项提示）</summary>
+        <div className="notice warning" style={{ marginTop: "10px" }}>{diagnostics.map((diagnostic) => <div key={`${diagnostic.type}-${diagnostic.packages.join("-")}`}>{diagnostic.detail}</div>)}</div>
+      </details>}
       <div className="dep-list-filters" style={{ display: "flex", gap: "8px", marginBottom: "16px", alignItems: "center", flexWrap: "wrap" }}>
         <input type="text" placeholder="搜索依赖包名..." value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} className="input" style={{ width: "180px", padding: "4px 8px", fontSize: "13px" }} />
         {(["all", "heavy", "light", "shared"] as const).map((kind) => <button key={kind} className={`button small ${filterType === kind ? "primary" : "ghost"}`} onClick={() => setFilterType(kind)} style={{ padding: "4px 10px", fontSize: "12px", height: "auto" }}>{kind === "all" ? `全部 (${graph.nodes.length})` : kind === "heavy" ? `重依赖 (${graph.summary.heavyNodes})` : kind === "light" ? `轻依赖 (${graph.summary.lightNodes})` : `共享依赖 (${graph.summary.sharedNodes})`}</button>)}

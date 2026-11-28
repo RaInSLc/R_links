@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## [2026-11-28 12:05:00 +08:00] - mod_UI 功能精简 P1：报告页诊断展示收进折叠区
+
+- `ReportOverview.tsx`：检索耗时分解收进 `<details>` 折叠（summary 含"后端真实阶段计时"说明）；任务摘要/智能建议/失败分类主层展示不动。WIP 的 `FailureDetails` 行（import 与组件替换）未触碰、未暂存——staged 内容经 `git diff --cached` 逐行核对：仅含耗时分解 hunk，failure-breakdown 行在 HEAD 语境中完整保留。
+- `DependencyViews.tsx`：依赖图侧栏「反向依赖分析 (CRAN)」收进折叠（刷新按钮保留）；依赖清单页「依赖诊断」notice 收进「依赖诊断（N 项提示）」折叠。WIP 的 `selectedNode.reason` 解析说明行未触碰、未暂存（staged grep 0 命中）。
+- 诊断导出（onExportDiagnostics）入口保留原位不动；本轮仅收纳报告页内只读诊断展示，不改任何数据逻辑。
+- 验证：`npm test -- --run` 22 文件 294 用例全过；`npm run build` 成功；`npm run check:size` 本轮触碰文件 0 违规（仍仅 2 个既有 WIP 红灯）；`cargo test -j 1` → 349 passed / 0 failed / 4 ignored（Rust 无代码改动）。
+- 工作区约束：ReportOverview/DependencyViews 为 WIP 文件，采用「HEAD + 纯本任务编辑重建 patch → git apply --cached」方式 hunk 级暂存（WIP 行与改动行在合并 hunk 中相邻，手工分 hunk）；提交后 `git status --short` 保持 57 条基线。
+
 ## [2026-11-28 12:00:30 +08:00] - mod_UI 功能精简 P1：devtools/version 安装策略默认隐藏（method 9 → 7 可见）
 
 - 语义：默认隐藏不是删除。`Method` 联合类型、`GenerateOptions`、历史记录反推链与 Rust `normalize_pinned_methods` 白名单（9 个全保留）均不动；旧 settings.json 残留的 devtools/version pin 不被过滤，兼容旧配置。
