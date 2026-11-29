@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## [2026-11-29 12:32:00 +08:00] - mod_UI 发布工程：0.2.43 补打包
+
+- 0.2.43 补打：HEAD a5cce96 包含 046f7ec…a5cce96 共 7 个功能精简 commit（设置页收纳、数值/过滤项折叠、缓存操作收敛、devtools/version 默认隐藏、报告页诊断折叠、useAppActions 拆行修复等），而 release 最新 0.2.42 对应更早的 ebb756f，故补打 0.2.43。
+- 版本号 0.2.42 → 0.2.43（6 处：package.json、package-lock.json 顶层与 packages.""、tauri.conf.json、Cargo.toml、Cargo.lock 的 mod_ui 包）。
+- 基于干净 HEAD 构建：`git worktree add scratch/release-worktree-0.2.43` 出独立 worktree，`npm ci` 后执行 `npm run package:local`，主工作区 57 条 WIP（依赖重试在途）未编入产物。
+- 签名：TAURI_SIGNING_PRIVATE_KEY_PATH 指向 `mod_UI/tauri.key.regenerated`（0.2.42 同钥）；setup/msi 的 .sig 生成成功。
+- 产物回拷至 release/：带版本号 portable、固定名 portable（覆盖 0.2.42）、portable-latest.txt、setup.exe+.sig、msi+.sig、latest.json（0.2.43）。0.2.42 带版本号产物与 sig 保留不动。
+- 验证：portable-latest.txt sha256 与实测一致；latest.json version=0.2.43 且签名串非空；固定名 portable 冒烟启动正常。
+- 工作区约束：CHANGELOG.md 为 WIP 文件，本条目以「HEAD+纯本任务编辑」patch 法 hunk 级暂存，WIP 大段未混入；提交后 `git status --short` 保持 57 条基线。
+
 ## [2026-11-28 12:17:00 +08:00] - mod_UI：useAppActions 参数对象拆行修复 max-len warning（QA 收尾）
 
 - `AppContent.tsx` useAppActions 调用参数对象由单行 683 字符拆为每属性一行（42 个顶层属性、-1/+44 行），属性顺序与闭包内容逐字不变，仅加换行缩进；`git show 046f7ec^` 核对该行开工前仅 70 字符，系 56059fd 真值源统一时引入。
