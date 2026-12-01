@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## [2026-12-01 16:37:22 +08:00] - mod_UI Rust 门禁收敛与 0.2.46 portable 构建
+
+- Rust 测试结构：将共享缓存性能基准拆至 `integration_performance_tests.rs`，将共享 JSON 缓存回归拆至 `search_http_shared_json_tests.rs`；源码规模门禁当前通过。
+- Rust 质量：修复可控 Clippy 阻断项，包括依赖函数参数说明、复杂缓存类型别名、可折叠条件、测试断言/读取量和冗余闭包；严格 Clippy 当前通过。
+- 测试：Rust 全量 356 passed / 4 ignored，4 个集成基准通过；前端 297/297、构建和 Lint 通过。
+- 版本同步：`mod_UI/package.json`、`package-lock.json`、`src-tauri/tauri.conf.json`、`Cargo.toml`、`Cargo.lock` 由 0.2.45 递增至 0.2.46。
+- 构建：`npm run package:local` 成功生成 0.2.46 MSI、NSIS、签名文件、`latest.json` 和 portable EXE。
+- portable：`release\R_Package_Command_Center_0.2.46_portable.exe`，13,766,144 字节，SHA-256 `fab687179ddeb401a92bdec4f05c8f9688ab70120c76c1faeaa7e19ddc56bae7`；启动后持续运行 15 秒，测试结束后无残留 `mod_ui` 进程。
+- 门禁：`cargo fmt -- --check` 仍显示既有 WIP 文件格式差异；updater 本地签名和清单通过，远端清单检查本轮因网络超时未能确认。
+
 ## [2026-12-01 15:29:59 +08:00] - mod_UI 多生态检索契约增强与 0.2.45 portable 构建
 
 - 多生态设置：Rust `Settings::normalized` 新增 Pip Index 归一化与 Conda channel 校验，拒绝非 HTTPS、凭据、查询/片段、上级路径和非法 channel；前端公共设置与导入设置同步清洗。

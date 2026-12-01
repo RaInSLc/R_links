@@ -262,10 +262,9 @@ pub(crate) fn generate_script_inner(
             && results
                 .iter()
                 .any(|result| result.package.eq_ignore_ascii_case(&package.name))
+            && package.source_hint.as_deref() != Some("r-forge")
         {
-            if package.source_hint.as_deref() != Some("r-forge") {
-                output.push("# [提示: CRAN/Bioconductor/GitHub/R-Forge 均未找到]".to_string());
-            }
+            output.push("# [提示: CRAN/Bioconductor/GitHub/R-Forge 均未找到]".to_string());
         }
 
         if routes_by_results && package.source_hint.as_deref() == Some("r-forge") {

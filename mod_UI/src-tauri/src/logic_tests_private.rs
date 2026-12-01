@@ -466,7 +466,7 @@ mod tests {
         assert!(script.contains(&format!(
             "remotes::install_url(\"{PRIVATE_BASE}/cran/src/contrib/Archive/oncoPredict/oncoPredict_0.2.0.tar.gz\""
         )));
-        assert!(script.contains(&format!("BiocManager::install(\"celldex\"")));
+        assert!(script.contains("BiocManager::install(\"celldex\""));
         assert!(script.contains(&format!("BioC_mirror = \"{PRIVATE_BASE}/bioconductor\"")));
         assert!(script.contains(&format!("host = \"{PRIVATE_BASE}\"")));
     }
