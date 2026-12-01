@@ -17,6 +17,8 @@ interface HistoryViewProps {
   onStatusChange: (status: string) => void;
 }
 
+const HISTORY_PAGE_SIZE = 100;
+
 export function buildHistoryExport(records: HistoryRecord[]): HistoryRecord[] {
   return records.map((record) => ({
     id: record.id,
@@ -54,6 +56,7 @@ export function HistoryView({
   const [sortBy, setSortBy] = useState<"time" | "name">("time");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [histNavIndex, setHistNavIndex] = useState(-1);
+  const [page, setPage] = useState(0);
   const importInputRef = useRef<HTMLInputElement>(null);
   const selectAllRef = useRef<HTMLInputElement>(null);
 
@@ -91,7 +94,20 @@ export function HistoryView({
       : [...filtered].sort((a, b) => parseCreatedAt(b.createdAt) - parseCreatedAt(a.createdAt))
   ), [filtered, sortBy]);
 
-  useEffect(() => { setHistNavIndex(-1); }, [filtered]);
+  const pageCount = Math.max(1, Math.ceil(sorted.length / HISTORY_PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount - 1);
+  const visibleSorted = useMemo(
+    () => sorted.slice(currentPage * HISTORY_PAGE_SIZE, (currentPage + 1) * HISTORY_PAGE_SIZE),
+    [currentPage, sorted],
+  );
+
+  useEffect(() => {
+    setHistNavIndex(-1);
+    setPage(0);
+  }, [filtered, sortBy]);
+  useEffect(() => {
+    if (page !== currentPage) setPage(currentPage);
+  }, [currentPage, page]);
   useEffect(() => {
     const validIds = new Set(history.map((record) => record.id));
     setSelectedIds((current) => {
@@ -109,11 +125,11 @@ export function HistoryView({
       setHistNavIndex(-1);
       return;
     }
-    if (sorted.length === 0) return;
-    if (e.key === "ArrowDown") { e.preventDefault(); setHistNavIndex((p) => Math.min(p + 1, sorted.length - 1)); }
+    if (visibleSorted.length === 0) return;
+    if (e.key === "ArrowDown") { e.preventDefault(); setHistNavIndex((p) => Math.min(p + 1, visibleSorted.length - 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setHistNavIndex((p) => Math.max(p - 1, 0)); }
-    else if (e.key === "Enter" && histNavIndex >= 0 && sorted[histNavIndex]) { e.preventDefault(); onApplyRecord(sorted[histNavIndex]); }
-  }, [sorted, histNavIndex, onApplyRecord, selectedIds.size]);
+    else if (e.key === "Enter" && histNavIndex >= 0 && visibleSorted[histNavIndex]) { e.preventDefault(); onApplyRecord(visibleSorted[histNavIndex]); }
+  }, [histNavIndex, onApplyRecord, selectedIds.size, visibleSorted]);
 
   useEffect(() => {
     window.addEventListener("keydown", onHistKeydown);
@@ -129,13 +145,13 @@ export function HistoryView({
     });
   };
 
-  const visibleSelectedCount = sorted.filter((record) => selectedIds.has(record.id)).length;
-  const allSelected = sorted.length > 0 && visibleSelectedCount === sorted.length;
+  const selectedResultCount = sorted.filter((record) => selectedIds.has(record.id)).length;
+  const allSelected = sorted.length > 0 && selectedResultCount === sorted.length;
   useEffect(() => {
     if (selectAllRef.current) {
-      selectAllRef.current.indeterminate = visibleSelectedCount > 0 && !allSelected;
+      selectAllRef.current.indeterminate = selectedResultCount > 0 && !allSelected;
     }
-  }, [allSelected, visibleSelectedCount]);
+  }, [allSelected, selectedResultCount]);
   const toggleSelectAll = () => {
     setSelectedIds((current) => {
       const next = new Set(current);
@@ -299,58 +315,65 @@ export function HistoryView({
       ) : sorted.length === 0 ? (
         <EmptyState text="无匹配的历史记录" hint="尝试修改搜索关键词" />
       ) : (
-        <div className="history-list">
-          <div className="history-select-all-row">
-            <label className="history-checkbox-label">
-              <input
-                ref={selectAllRef}
-                type="checkbox"
-                checked={allSelected}
-                onChange={toggleSelectAll}
-              />
-              全选当前结果
-            </label>
+        <>
+          {pageCount > 1 && <div className="result-filter-bar">
+            <button type="button" disabled={currentPage === 0} onClick={() => { setPage(currentPage - 1); setHistNavIndex(-1); }}>上一页</button>
+            <span>第 {currentPage + 1} / {pageCount} 页，每页 {HISTORY_PAGE_SIZE} 条</span>
+            <button type="button" disabled={currentPage + 1 >= pageCount} onClick={() => { setPage(currentPage + 1); setHistNavIndex(-1); }}>下一页</button>
+          </div>}
+          <div className="history-list">
+            <div className="history-select-all-row">
+              <label className="history-checkbox-label">
+                <input
+                  ref={selectAllRef}
+                  type="checkbox"
+                  checked={allSelected}
+                  onChange={toggleSelectAll}
+                />
+                全选当前结果
+              </label>
+            </div>
+            {visibleSorted.map((record, idx) => {
+              const dateStr = record.createdAt ? formatHistoryDate(record.createdAt) : "未知日期";
+              const prevDate = idx > 0 && visibleSorted[idx - 1].createdAt ? formatHistoryDate(visibleSorted[idx - 1].createdAt!) : null;
+              const showDivider = idx === 0 || dateStr !== prevDate;
+              return (
+                <Fragment key={record.id}>
+                  {showDivider && <div className="history-date-divider">{dateStr}</div>}
+                  <article
+                    className={`history-item ${selectedIds.has(record.id) ? "selected" : ""} ${histNavIndex === idx ? "nav-selected" : ""}`}
+                    onMouseEnter={() => setHistNavIndex(idx)}
+                    onDoubleClick={() => onApplyRecord(record)}
+                    title="双击应用此记录"
+                    style={{ cursor: "pointer" }}
+                  >
+                    <input
+                      type="checkbox"
+                      className="history-checkbox"
+                      checked={selectedIds.has(record.id)}
+                      onChange={() => toggleSelect(record.id)}
+                    />
+                    <div className="history-main">
+                      <div>
+                        <strong>{record.packageName || "R 命令"}</strong>
+                        <span>{record.toolName}{record.version ? ` · v${record.version}` : ""}</span>
+                        {record.createdAt && (
+                          <span className="history-time">{formatHistoryTime(record.createdAt)}</span>
+                        )}
+                      </div>
+                      <code>{record.command}</code>
+                    </div>
+                    <div className="history-actions" onDoubleClick={(event) => event.stopPropagation()}>
+                      <button className="text-button" onClick={() => onApplyRecord(record)}>应用</button>
+                      <button className="text-button" onClick={() => onCopyRecord(record)}>复制</button>
+                      <button className="text-button danger-text" onClick={() => onDeleteRecord(record.id)}>删除</button>
+                    </div>
+                  </article>
+                </Fragment>
+              );
+            })}
           </div>
-          {sorted.map((record, idx) => {
-            const dateStr = record.createdAt ? formatHistoryDate(record.createdAt) : "未知日期";
-            const prevDate = idx > 0 && sorted[idx - 1].createdAt ? formatHistoryDate(sorted[idx - 1].createdAt!) : null;
-            const showDivider = idx === 0 || dateStr !== prevDate;
-            return (
-              <Fragment key={record.id}>
-                {showDivider && <div className="history-date-divider">{dateStr}</div>}
-                <article
-                  className={`history-item ${selectedIds.has(record.id) ? "selected" : ""} ${histNavIndex === idx ? "nav-selected" : ""}`}
-                  onMouseEnter={() => setHistNavIndex(idx)}
-                  onDoubleClick={() => onApplyRecord(record)}
-                  title="双击应用此记录"
-                  style={{ cursor: "pointer" }}
-                >
-              <input
-                type="checkbox"
-                className="history-checkbox"
-                checked={selectedIds.has(record.id)}
-                onChange={() => toggleSelect(record.id)}
-              />
-              <div className="history-main">
-                <div>
-                  <strong>{record.packageName || "R 命令"}</strong>
-                  <span>{record.toolName}{record.version ? ` · v${record.version}` : ""}</span>
-                  {record.createdAt && (
-                    <span className="history-time">{formatHistoryTime(record.createdAt)}</span>
-                  )}
-                </div>
-                <code>{record.command}</code>
-              </div>
-              <div className="history-actions" onDoubleClick={(event) => event.stopPropagation()}>
-                <button className="text-button" onClick={() => onApplyRecord(record)}>应用</button>
-                <button className="text-button" onClick={() => onCopyRecord(record)}>复制</button>
-                <button className="text-button danger-text" onClick={() => onDeleteRecord(record.id)}>删除</button>
-              </div>
-            </article>
-              </Fragment>
-            );
-          })}
-        </div>
+        </>
       )}
     </section>
   );

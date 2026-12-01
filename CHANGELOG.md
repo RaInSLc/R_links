@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## [2026-12-01 11:50:32 +08:00] - mod_UI 优化增强与 0.2.44 portable 构建
+
+- 前端增强：`HistoryView` 对历史记录列表增加每页 100 条的分页渲染，保留当前筛选结果的跨页选择、复制、导出和批量删除语义；新增 205 条记录分页回归。
+- 报告页增强：`ReportResultsTable` 缓存结果统计、行身份映射和展开集合，减少每次渲染的重复过滤/映射；`ReportView` 直接渲染 `ReportActions`，避免每次渲染创建包装组件。
+- 版本同步：`mod_UI/package.json`、`package-lock.json`、`src-tauri/tauri.conf.json`、`Cargo.toml`、`Cargo.lock` 由 0.2.43 递增至 0.2.44。
+- 验证：前端 295/295 测试、`npm run build`、`npm run lint`、`cargo test --locked`（349 passed / 4 ignored）、4 个 ignored 集成基准、`cargo check --locked` 通过；`npm run check:size` 仍被既有 WIP 的 `integration_baselines.rs` 633 行和 `search_http_shared_tests.rs` 623 行阻断，`cargo fmt -- --check` 与严格 Clippy 仍存在既有 WIP 阻断项。
+- 构建：`TAURI_SIGNING_PRIVATE_KEY_PATH` 指向项目内签名密钥，`npm run package:local` 成功生成 0.2.44 MSI、NSIS、签名文件、`latest.json` 和 portable EXE；本地签名与公钥 key id 匹配。
+- portable：`release\R_Package_Command_Center_0.2.44_portable.exe`，13,745,152 字节，SHA-256 `02d1f99e86fb5da357f6a65143f83b4c7953686886f3e686309b5e15c42a9eed`；启动后持续运行 15 秒，测试结束后已关闭进程，剩余 `mod_ui` 进程为 0。
+- updater：本地清单和两份安装包签名验证通过；GitHub 远端 `latest.json` 尚未上传，`https://github.com/RaInSLc/R_links/releases/latest/download/latest.json` 当前返回 HTTP 404，需发布 Release 资产后再次执行普通模式 updater 校验。
+
 ## [2026-11-30 23:08:22 +08:00] - mod_UI 全面优化空间分析
 
 - 范围：基于当前工作区审查 React/TypeScript 前端、Tauri/Rust 搜索与依赖解析、缓存存储、AI、测试、构建、CI/CD 和自动更新链路；未修改产品源码或用户已有 WIP。

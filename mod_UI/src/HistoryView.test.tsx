@@ -402,4 +402,35 @@ describe("HistoryView", () => {
 
     expect(screen.getByText("复制选中(1)")).toBeInTheDocument();
   });
+
+  it("分页渲染大历史列表并保留跨页选择", () => {
+    const largeHistory = Array.from({ length: 205 }, (_, index) => ({
+      id: String(index),
+      packageName: `pkg${String(index).padStart(3, "0")}`,
+      version: "1.0.0",
+      toolName: "RLinks",
+      command: `install.packages('pkg${index}')`,
+      createdAt: String(index),
+    }));
+    render(
+      <HistoryView
+        history={largeHistory}
+        historySearch=""
+        onHistorySearchChange={() => {}}
+        onApplyRecord={() => {}}
+        onCopyRecord={() => {}}
+        onDeleteRecord={() => {}}
+        onDeleteRecords={() => {}}
+        onClearAll={() => {}}
+        onImportFile={() => {}}
+        onStatusChange={() => {}}
+      />,
+    );
+
+    expect(screen.getByText("pkg204")).toBeInTheDocument();
+    expect(screen.queryByText("pkg100")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText("下一页", { selector: "button" }));
+    expect(screen.getByText("pkg100")).toBeInTheDocument();
+    expect(screen.queryByText("pkg204")).not.toBeInTheDocument();
+  });
 });
