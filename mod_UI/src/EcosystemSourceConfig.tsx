@@ -24,10 +24,16 @@ export function EcosystemSourceConfig({
   onCondaChannelsChange,
   onRBinaryMirrorChange,
 }: EcosystemSourceConfigProps) {
+  const [pipIndexDraft, setPipIndexDraft] = useState(pipIndex);
+  const [rBinaryMirrorDraft, setRBinaryMirrorDraft] = useState(rBinaryMirror);
   const [condaChannelsText, setCondaChannelsText] = useState(() => condaChannels.join(", "));
+  useEffect(() => setPipIndexDraft(pipIndex), [pipIndex]);
+  useEffect(() => setRBinaryMirrorDraft(rBinaryMirror), [rBinaryMirror]);
   useEffect(() => {
     setCondaChannelsText(condaChannels.join(", "));
   }, [condaChannels]);
+  const commitPipIndex = () => onPipIndexChange(pipIndexDraft);
+  const commitRBinaryMirror = () => onRBinaryMirrorChange(rBinaryMirrorDraft);
   const commitCondaChannels = () => {
     const next = condaChannelsText.split(",").map((channel) => channel.trim()).filter(Boolean);
     onCondaChannelsChange(next);
@@ -49,8 +55,15 @@ export function EcosystemSourceConfig({
           <label htmlFor="r-binary-mirror">R 二进制镜像</label>
           <input
             id="r-binary-mirror"
-            value={rBinaryMirror}
-            onChange={(event) => onRBinaryMirrorChange(event.currentTarget.value)}
+            value={rBinaryMirrorDraft}
+            onChange={(event) => setRBinaryMirrorDraft(event.currentTarget.value)}
+            onBlur={commitRBinaryMirror}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                event.currentTarget.blur();
+              }
+            }}
             placeholder="https://packagemanager.posit.co/cran/latest"
           />
         </div>
@@ -60,8 +73,15 @@ export function EcosystemSourceConfig({
           <label htmlFor="pip-index-url">Index URL</label>
           <input
             id="pip-index-url"
-            value={pipIndex}
-            onChange={(event) => onPipIndexChange(event.currentTarget.value)}
+            value={pipIndexDraft}
+            onChange={(event) => setPipIndexDraft(event.currentTarget.value)}
+            onBlur={commitPipIndex}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                event.currentTarget.blur();
+              }
+            }}
             placeholder="https://pypi.org"
           />
         </div>

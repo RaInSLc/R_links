@@ -16,6 +16,7 @@ interface Props {
   settings: Settings;
   aiKeyConfigured: boolean;
   settingsBusy: boolean;
+  settingsDirty?: boolean;
   onAiEnabledChange: (value: boolean) => void;
   onAiEndpointChange: (value: string) => void;
   onAiModelChange: (value: string) => void;
@@ -29,6 +30,7 @@ export function AiSettingsPanel({
   settings,
   aiKeyConfigured,
   settingsBusy,
+  settingsDirty,
   onAiEnabledChange,
   onAiEndpointChange,
   onAiModelChange,
@@ -73,6 +75,7 @@ export function AiSettingsPanel({
           value={settings.aiEndpoint}
           maxLength={MAX_RESULT_FIELD_CHARS}
           onChange={(event) => onAiEndpointChange(event.currentTarget.value)}
+          onBlur={() => onSaveSettings()}
           placeholder="http://127.0.0.1:7864/v1"
         />
       </label>
@@ -83,6 +86,7 @@ export function AiSettingsPanel({
           value={settings.aiModel}
           maxLength={MAX_AI_MODEL_CHARS}
           onChange={(event) => onAiModelChange(event.currentTarget.value)}
+          onBlur={() => onSaveSettings()}
           placeholder="hy3"
         />
       </label>
@@ -114,7 +118,7 @@ export function AiSettingsPanel({
           {testing ? "正在测试..." : "测试连接"}
         </button>
         <button type="button" className="button primary" onClick={() => onSaveSettings()} disabled={settingsBusy}>
-          {settingsBusy ? "处理中..." : "保存设置"}
+          {settingsBusy ? "处理中..." : settingsDirty ? "保存设置（有未保存修改）" : "保存设置"}
         </button>
       </div>
       {result && (

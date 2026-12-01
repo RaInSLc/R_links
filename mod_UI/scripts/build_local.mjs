@@ -2,7 +2,7 @@ import fs from "node:fs";
 import crypto from "node:crypto";
 import os from "node:os";
 import path from "node:path";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import {
   buildUpdaterManifest,
   bundleDirs,
@@ -112,6 +112,37 @@ function formatPlus8Time(date) {
 
 const FIXED_PORTABLE_NAME = "R_Package_Command_Center_portable.exe";
 
+function commandOutput(command, args) {
+  try {
+    return execFileSync(command, args, {
+      cwd: projectRoot,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  } catch {
+    return "unknown";
+  }
+}
+
+function collectBuildProvenance() {
+  const gitStatus = commandOutput("git", ["status", "--porcelain"]);
+  let tauriCliVersion = "unknown";
+  try {
+    const packagePath = path.join(projectRoot, "node_modules", "@tauri-apps", "cli", "package.json");
+    tauriCliVersion = String(JSON.parse(fs.readFileSync(packagePath, "utf8")).version ?? "unknown");
+  } catch {
+    // 依赖包缺失时保留 unknown，不能阻断 portable 归档。
+  }
+  return {
+    git_commit: commandOutput("git", ["rev-parse", "HEAD"]),
+    git_dirty: gitStatus === "unknown" ? "unknown" : gitStatus ? "true" : "false",
+    build_command: ["node", "scripts/build_local.mjs", ...argv].join(" "),
+    node_version: process.version,
+    rustc_version: commandOutput("rustc", ["--version"]),
+    tauri_cli_version: tauriCliVersion,
+  };
+}
+
 /**
  * 额外输出一份固定名 portable（覆盖式，永远指向最新构建），并写 portable-latest.txt
  * 供用户/后续脚本读取。注意：固定名产物与 portable-latest.txt 只供人工取用，
@@ -134,12 +165,14 @@ function publishFixedNamePortable(source, releaseDir, version) {
   }
   const sizeBytes = fs.statSync(target).size;
   const sha256 = sha256File(target);
+  const provenance = collectBuildProvenance();
   const lines = [
     `version=${version}`,
     `built_at=${formatPlus8Time(new Date())}`,
     `file=${FIXED_PORTABLE_NAME}`,
     `size_bytes=${sizeBytes}`,
     `sha256=${sha256}`,
+    ...Object.entries(provenance).map(([key, value]) => `${key}=${String(value).replace(/[\r\n]/g, " ")}`),
   ];
   fs.writeFileSync(path.join(releaseDir, "portable-latest.txt"), `${lines.join("\n")}\n`, "utf8");
   console.log(`\n固定名 portable 已更新：${target}`);

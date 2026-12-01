@@ -85,11 +85,14 @@ export function useSettings(setStatus: SetStatus) {
   const [tokenConfigured, setTokenConfigured] = useState(false);
   const [aiKeyConfigured, setAiKeyConfigured] = useState(false);
   const [settingsBusy, setSettingsBusy] = useState(false);
+  const [settingsDirty, setSettingsDirty] = useState(false);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const latestSettingsRef = useRef(defaultSettings);
   const settingsActionSeq = useRef(0);
   const settingsBusyRef = useRef(false);
   const pendingSettingsSaveRef = useRef(false);
+  const settingsDirtyRef = useRef(false);
+  const activeSaveSeqRef = useRef<number | null>(null);
   const userOverridesRef = useRef<Partial<Settings>>({});
   const settingsSavedRef = useRef(false);
 
@@ -120,6 +123,7 @@ export function useSettings(setStatus: SetStatus) {
           ...settingsFromPublicSettings(clean),
           ...userOverridesRef.current,
         });
+        if (!settingsDirtyRef.current) setSettingsDirty(false);
         setTokenConfigured(clean.githubTokenConfigured);
         setAiKeyConfigured(clean.aiKeyConfigured);
         setSettingsLoaded(true);
@@ -143,6 +147,8 @@ export function useSettings(setStatus: SetStatus) {
       ...userOverridesRef.current,
       ...collectChangedFields(previous, next),
     };
+    settingsDirtyRef.current = true;
+    setSettingsDirty(true);
     applySettings(next);
   }
 
@@ -150,6 +156,8 @@ export function useSettings(setStatus: SetStatus) {
     settingsActionSeq.current += 1;
     // 整份替换（如恢复默认值）：全部字段都视为用户意图，不再回退到磁盘值。
     userOverridesRef.current = { ...next };
+    settingsDirtyRef.current = true;
+    setSettingsDirty(true);
     applySettings(next);
   }
 
@@ -166,9 +174,12 @@ export function useSettings(setStatus: SetStatus) {
   function endSettingsOperation() {
     settingsBusyRef.current = false;
     setSettingsBusy(false);
-    if (pendingSettingsSaveRef.current) {
+    activeSaveSeqRef.current = null;
+    if (pendingSettingsSaveRef.current && settingsDirtyRef.current) {
       pendingSettingsSaveRef.current = false;
       void persistSettings();
+    } else {
+      pendingSettingsSaveRef.current = false;
     }
   }
 
@@ -186,8 +197,8 @@ export function useSettings(setStatus: SetStatus) {
     >,
     value: string,
   ) {
-    const keepAsTyped = field === "proxy" || field === "rLibPath";
-    const nextValue = keepAsTyped ? value : value.trim();
+    // 编辑态保留用户输入；裁剪和归一化只在保存边界执行，避免光标跳动。
+    const nextValue = value;
     const label = settingsFieldLabel(field);
     const limit = field === "githubToken"
       ? MAX_TOKEN_CHARS
@@ -210,12 +221,15 @@ export function useSettings(setStatus: SetStatus) {
 
   async function persistSettings(overrides?: SettingsPersistOverrides) {
     if (settingsBusyRef.current) {
-      pendingSettingsSaveRef.current = true;
+      if (settingsActionSeq.current > (activeSaveSeqRef.current ?? -1)) {
+        pendingSettingsSaveRef.current = true;
+      }
       return;
     }
     if (!beginSettingsOperation()) return;
     const actionSeq = settingsActionSeq.current + 1;
     settingsActionSeq.current = actionSeq;
+    activeSaveSeqRef.current = actionSeq;
     const settingsSnapshot = {
       ...(overrides ? { ...latestSettingsRef.current, ...overrides } : latestSettingsRef.current),
       rLibPath: (overrides?.rLibPath ?? latestSettingsRef.current.rLibPath).trim(),
@@ -235,6 +249,8 @@ export function useSettings(setStatus: SetStatus) {
         setStatus("设置已保存；检测到新的界面修改，请再次保存");
         return;
       }
+      settingsDirtyRef.current = false;
+      setSettingsDirty(false);
       applySettings(settingsFromPublicSettings(publicSettings));
       setShowToken(false);
       setStatus("设置已保存并立即生效");
@@ -282,15 +298,13 @@ export function useSettings(setStatus: SetStatus) {
     const actionSeq = settingsActionSeq.current + 1;
     settingsActionSeq.current = actionSeq;
     try {
-      const publicSettings = sanitizePublicSettings(
-        await invoke<PublicSettings>("clear_ai_api_key"),
-      );
+      await invoke<PublicSettings>("clear_ai_api_key");
       setAiKeyConfigured(false);
       if (actionSeq !== settingsActionSeq.current) {
         setStatus("已清除保存的 AI 密钥；界面保留了新的修改");
         return;
       }
-      applySettings(settingsFromPublicSettings(publicSettings));
+      applySettings({ ...latestSettingsRef.current, aiApiKey: "" });
       setStatus("已清除保存的 AI 密钥");
     } catch (error) {
       setStatus(
@@ -306,7 +320,7 @@ export function useSettings(setStatus: SetStatus) {
   return {
     settings, setSettings,
     showToken, setShowToken,
-    tokenConfigured, aiKeyConfigured, settingsBusy, settingsLoaded,
+    tokenConfigured, aiKeyConfigured, settingsBusy, settingsDirty, settingsLoaded,
     updateSettingsFromUser,
     replaceSettingsFromUser,
     acceptSettingValue,

@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { PanelHeader } from "./components";
 import { defaultInputRules, defaultSettings, type InputRules, type Settings } from "./types";
 import { sanitizeImportedInputRules, sanitizeImportedSettings } from "./settingsSanitize";
+import { FONT_VALUES, readEnumPreference, readIntegerPreference, THEME_VALUES } from "./userPreferences";
 interface Props {
   settings: Settings;
   inputRules: InputRules;
@@ -26,7 +27,7 @@ export function SettingsBackupPanel({
 }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const download = (name: string, content: string) => { const url = URL.createObjectURL(new Blob([content], { type: "application/json" })); const anchor = document.createElement("a"); anchor.href = url; anchor.download = name; document.body.appendChild(anchor); anchor.click(); document.body.removeChild(anchor); URL.revokeObjectURL(url); };
-  const exportConfig = () => download(`rlinks_config_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ exportedAt: new Date().toISOString(), settings, inputRules, theme: localStorage.getItem("theme") || "office", fontFamily: localStorage.getItem("fontFamily") || "modern", fontSize: localStorage.getItem("fontSize") || "14" }, null, 2));
+  const exportConfig = () => download(`rlinks_config_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ exportedAt: new Date().toISOString(), settings, inputRules, theme: readEnumPreference("theme", THEME_VALUES, "office"), fontFamily: readEnumPreference("fontFamily", FONT_VALUES, "modern"), fontSize: String(readIntegerPreference("fontSize", 12, 20, 14)) }, null, 2));
   const restore = () => { if (!window.confirm("确定恢复全部设置为默认值？此操作不可撤销。")) return; onReplaceSettings({ ...defaultSettings, githubToken: settings.githubToken }); onSaveSettings(); onThemeChange("office"); onFontChange("system"); onFontSizeChange(14); onReplaceInputRules({ ...defaultInputRules }); };
   const importConfig = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];

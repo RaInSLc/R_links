@@ -11,6 +11,8 @@ use tauri::AppHandle;
 mod dependency_fetch;
 #[path = "dependency_parse.rs"]
 mod dependency_parse;
+#[path = "dependency_propagation.rs"]
+mod dependency_propagation;
 
 use dependency_fetch::fetch_description;
 use dependency_parse::parse_package_dependencies;
@@ -48,11 +50,8 @@ fn enqueue_dependency(
         merge_roots(&mut node.root_packages, request.path_roots);
         return;
     }
-    if let Some(queued) = queue
-        .iter_mut()
-        .find(|queued| queued.package == request.package)
-    {
-        merge_roots(&mut queued.path_roots, request.path_roots);
+    if let Some(roots) = pending_roots.get_mut(&request.package) {
+        merge_roots(roots, request.path_roots);
         return;
     }
     if !visited.insert(request.package.clone()) {
@@ -60,10 +59,14 @@ fn enqueue_dependency(
         merge_roots(roots, request.path_roots);
         return;
     }
+    pending_roots.insert(request.package.clone(), request.path_roots.clone());
     queue.push_back(request);
 }
 
 /// 拓扑依赖解析主入口
+// 这些参数分别代表持久化、网络、输入、运行控制和轮次缓存边界；收拢为
+// Context 会扩大本轮 WIP 的调用面，保留显式参数并在后续结构重构时处理。
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn resolve_dependencies(
     app: &AppHandle,
     client: &reqwest::Client,
@@ -87,6 +90,7 @@ pub(crate) async fn resolve_dependencies(
     .await
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn resolve_dependencies_inner(
     app: Option<&AppHandle>,
     client: &reqwest::Client,
@@ -180,6 +184,7 @@ pub(crate) async fn resolve_dependencies_inner(
             repository: root_repositories.get(r).cloned().unwrap_or_default(),
         });
         visited.insert(r.clone());
+        pending_roots.insert(r.clone(), vec![r.clone()]);
     }
 
     while !queue.is_empty() && !cancelled.load(Ordering::SeqCst) {
@@ -315,6 +320,12 @@ pub(crate) async fn resolve_dependencies_inner(
                         direct_dependency_count: heavy_deps.len() + light_deps.len(),
                         heavy_dependency_count: heavy_deps.len(),
                         status: "resolved".to_string(),
+                        reason: if depth >= settings.max_dependency_depth {
+                            "已达到依赖深度上限，未继续展开".to_string()
+                        } else {
+                            String::new()
+                        },
+                        repository: repository.clone(),
                     };
                     nodes_map.insert(pkg.clone(), node);
 
@@ -355,9 +366,9 @@ pub(crate) async fn resolve_dependencies_inner(
                                 });
 
                                 enqueue_dependency(
-                                    &mut queue,
-                                    &mut visited,
-                                    &mut pending_roots,
+                                        &mut queue,
+                                        &mut visited,
+                                        &mut pending_roots,
                                     &mut nodes_map,
                                     DependencyRequest {
                                         package: light,
@@ -372,7 +383,7 @@ pub(crate) async fn resolve_dependencies_inner(
                         }
                     }
                 }
-                Err(_err) => {
+                Err(error) => {
                     let node = DependencyNode {
                         package: pkg.clone(),
                         source: source.clone(),
@@ -382,6 +393,8 @@ pub(crate) async fn resolve_dependencies_inner(
                         direct_dependency_count: 0,
                         heavy_dependency_count: 0,
                         status: "unresolved".to_string(),
+                        reason: crate::search_sanitize::sanitize_log_message(&error),
+                        repository: repository.clone(),
                     };
                     nodes_map.insert(pkg.clone(), node);
                 }
@@ -404,24 +417,7 @@ pub(crate) async fn resolve_dependencies_inner(
         }
     }
 
-    // 在图构建结束后传播所有根归属，覆盖晚到共享根及环图。
-    loop {
-        let mut changed = false;
-        for edge in &edges {
-            let roots = nodes_map
-                .get(&edge.from)
-                .map(|node| node.root_packages.clone())
-                .unwrap_or_default();
-            if let Some(node) = nodes_map.get_mut(&edge.to) {
-                let before = node.root_packages.len();
-                merge_roots(&mut node.root_packages, roots);
-                changed |= before != node.root_packages.len();
-            }
-        }
-        if !changed {
-            break;
-        }
-    }
+    dependency_propagation::propagate_root_packages(&mut nodes_map, &edges);
 
     let total_nodes = nodes_map.len();
     edges.retain(|edge| nodes_map.contains_key(&edge.from) && nodes_map.contains_key(&edge.to));

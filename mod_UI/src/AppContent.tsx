@@ -11,19 +11,20 @@ import { useAppActions } from "./useAppActions";
 import { activeInputLineCount, buildInputSmartSuggestions, buildResultSmartSuggestions, classifyInputProfile, countDuplicatePackages, countScriptCommands, formatError, nonEmptyLineBytesExceeds, scriptValueTooLarge, utf8Length, MAX_INPUT_CHARS, MAX_INPUT_LINE_BYTES, MAX_PACKAGE_LINES, type SearchResult } from "./utils";
 import { type Ecosystem, type InputRules, type Method, type Settings, type UpdateFailureStage, type UpdateState, type UpdaterConfigInfo, type View, defaultInputRules, defaultSettings } from "./types";
 import { classifyUpdateFailure, describeUpdateFailureWithRaw, resolveAppVersion } from "./utils-update";
+import { ECOSYSTEM_VALUES, FONT_VALUES, METHOD_VALUES, readEnumPreference, readIntegerPreference, readLineListPreference, readPreference, THEME_VALUES, writePreference } from "./userPreferences";
 
 export function AppContent() {
   const [view, setView] = useState<View>("workspace");
-  const [currentTheme, setCurrentTheme] = useState(() => localStorage.getItem("theme") || "office");
-  const [currentFont, setCurrentFont] = useState(() => localStorage.getItem("fontFamily") || "modern");
-  const [currentFontSize, setCurrentFontSize] = useState(() => { const value = Number(localStorage.getItem("fontSize")); return value >= 12 && value <= 20 ? value : 14; });
-  const [input, setInput] = useState(() => localStorage.getItem("rlinks_input") || "");
-  const [ecosystem, setEcosystem] = useState<Ecosystem>(() => (localStorage.getItem("rlinks_ecosystem") as Ecosystem) || "r");
-  const [pipIndex, setPipIndex] = useState(() => localStorage.getItem("rlinks_pip_index") || defaultSettings.pipIndex);
-  const [condaChannels, setCondaChannels] = useState(() => (localStorage.getItem("rlinks_conda_channels") || defaultSettings.condaChannels.join("\n")).split("\n"));
-  const [rBinaryMirror, setRBinaryMirror] = useState(() => localStorage.getItem("rlinks_r_binary_mirror") || "https://packagemanager.posit.co/cran/latest");
+  const [currentTheme, setCurrentTheme] = useState(() => readEnumPreference("theme", THEME_VALUES, "office"));
+  const [currentFont, setCurrentFont] = useState(() => readEnumPreference("fontFamily", FONT_VALUES, "modern"));
+  const [currentFontSize, setCurrentFontSize] = useState(() => readIntegerPreference("fontSize", 12, 20, 14));
+  const [input, setInput] = useState(() => readPreference("rlinks_input", ""));
+  const [ecosystem, setEcosystem] = useState<Ecosystem>(() => readEnumPreference("rlinks_ecosystem", ECOSYSTEM_VALUES, "r"));
+  const [pipIndex, setPipIndex] = useState(() => readPreference("rlinks_pip_index", defaultSettings.pipIndex));
+  const [condaChannels, setCondaChannels] = useState(() => readLineListPreference("rlinks_conda_channels", defaultSettings.condaChannels));
+  const [rBinaryMirror, setRBinaryMirror] = useState(() => readPreference("rlinks_r_binary_mirror", "https://packagemanager.posit.co/cran/latest"));
   const [copyWithLineNumbers, setCopyWithLineNumbers] = useState(false);
-  const [method, setMethod] = useState<Method>(() => (localStorage.getItem("rlinks_method") as Method) || "auto");
+  const [method, setMethod] = useState<Method>(() => readEnumPreference("rlinks_method", METHOD_VALUES, "auto"));
   const [status, setStatus] = useState("就绪");
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateState, setUpdateState] = useState<UpdateState>("idle");
@@ -45,7 +46,7 @@ export function AppContent() {
     openSearchTabs,
   } = search;
   const {
-    settings, showToken, setShowToken, tokenConfigured, aiKeyConfigured, settingsBusy,
+    settings, showToken, setShowToken, tokenConfigured, aiKeyConfigured, settingsBusy, settingsDirty,
     updateSettingsFromUser, replaceSettingsFromUser, acceptSettingValue,
     persistSettings, clearSavedToken, clearSavedAiKey,
   } = settingsHook;
@@ -68,7 +69,7 @@ export function AppContent() {
   const setShowRemoteVersion = (value: boolean) => updateAndPersistSettings((current) => ({ ...current, showRemoteVersion: value }));
   const setVerifyInstall = (value: boolean) => updateAndPersistSettings((current) => ({ ...current, verifyInstall: value }));
   const setParallelInstall = (value: boolean) => updateAndPersistSettings((current) => ({ ...current, parallelInstall: value }));
-  const latestInputRef = useRef(localStorage.getItem("rlinks_input") || ""); const copyWithLineNumbersRef = useRef(false);
+  const latestInputRef = useRef(input); const copyWithLineNumbersRef = useRef(false);
   useEffect(() => { copyWithLineNumbersRef.current = copyWithLineNumbers; }, [copyWithLineNumbers]);
   const packageCount = useMemo(() => activeInputLineCount(input, inputRules), [input, inputRules]);
   const inputProfile = useMemo(() => classifyInputProfile(input, inputRules), [input, inputRules]);
@@ -124,7 +125,7 @@ export function AppContent() {
     clearAllHistory,
     setInputRulesBusy,
   });
-  useEffect(() => { localStorage.setItem("rlinks_input", input); localStorage.setItem("rlinks_method", method); }, [input, method]);
+  useEffect(() => { writePreference("rlinks_input", input); writePreference("rlinks_method", method); }, [input, method]);
   useEffect(() => {
     // 后端返回的过滤规则必须先在边界处补齐并校验：缺字段的对象会被后续预览逻辑读取，
     // 直接使用会让整个界面落入错误边界（此前只读 separators 才没暴露）。
@@ -156,7 +157,14 @@ export function AppContent() {
       .catch(() => {});
     return () => { active = false; };
   }, [setResults, hasSearchEvidenceRef]);
-  useEffect(() => { document.documentElement.setAttribute("data-theme", currentTheme); document.documentElement.setAttribute("data-font", currentFont); document.documentElement.style.fontSize = `${currentFontSize}px`; localStorage.setItem("fontSize", String(currentFontSize)); }, [currentTheme, currentFont, currentFontSize]);
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", currentTheme);
+    document.documentElement.setAttribute("data-font", currentFont);
+    document.documentElement.style.fontSize = `${currentFontSize}px`;
+    writePreference("theme", currentTheme);
+    writePreference("fontFamily", currentFont);
+    writePreference("fontSize", String(currentFontSize));
+  }, [currentTheme, currentFont, currentFontSize]);
   useEffect(() => { document.title = searching && packageCount > 0 ? `R Package Center — 检索中 ${results.filter((r) => r.found).length}/${packageCount}` : results.length ? `R Package Center — ${new Set(results.filter((r) => r.found).map((r) => r.package)).size}/${packageCount} 已验证` : "R Package Center"; }, [searching, packageCount, results]);
   const update = async () => {
     setCheckingUpdate(true); setUpdateState("checking"); setUpdateStage(null); setUpdateMessage("正在检查更新...");
@@ -220,16 +228,25 @@ export function AppContent() {
     showRemoteVersion, verifyInstall, settings, smartSuggestions, script,
     scriptTooLarge: scriptValueTooLarge(script), scriptCommandCount: countScriptCommands(script), duplicateCount: countDuplicatePackages(input, inputRules),
     paused, openingSearchTabs, logs, dependencyGraph, resultSuggestions, searchDuration, stageTimings, inputRules, inputRulesBusy,
-    tokenConfigured, aiKeyConfigured, showToken, settingsBusy, currentTheme, currentFont, currentFontSize,
+    onDependencyGraphChange: search.setDependencyGraph,
+    onRetryResults: (packages) => {
+      if (searching) return;
+      if (ecosystem === "pip" || ecosystem === "conda") {
+        void startMultiEcosystemSearch(packages.join("\n"), ecosystem, settings, false, () => setView("report"), true);
+        return;
+      }
+      void startSearch(packages.join("\n"), settings, false, () => setView("report"), () => setMethod("auto"), true);
+    },
+    tokenConfigured, aiKeyConfigured, showToken, settingsBusy, settingsDirty, currentTheme, currentFont, currentFontSize,
     checkingUpdate, updateState, updateStage, updateMessage, appVersion, updateVersion, updaterConfig,
     copyWithLineNumbers, pinnedMethods: settings.pinnedMethods, ...actions, setStatus, cancelSearchPackage, updateAndPersistSettings,
     onInputChange: actions.acceptInputValue, onPaste: actions.pasteInput, onClear: () => actions.acceptInputValue("", "manual"),
     onOpenSearchTabs: () => { void openSearchTabs(input, inputTooLarge, ecosystem, inputRules); },
     onStopSearch: () => { void stopSearch(); }, onTogglePause: () => { void togglePauseSearch(); }, onMethodChange: setMethod,
-    onEcosystemChange: (value) => { setEcosystem(value); localStorage.setItem("rlinks_ecosystem", value); },
-    onPipIndexChange: (value) => { setPipIndex(value); localStorage.setItem("rlinks_pip_index", value); updateAndPersistSettings((current) => ({ ...current, pipIndex: value })); },
-    onCondaChannelsChange: (value) => { setCondaChannels(value); localStorage.setItem("rlinks_conda_channels", value.join("\n")); updateAndPersistSettings((current) => ({ ...current, condaChannels: value })); },
-    onRBinaryMirrorChange: (value) => { setRBinaryMirror(value); localStorage.setItem("rlinks_r_binary_mirror", value); },
+    onEcosystemChange: (value) => { setEcosystem(value); writePreference("rlinks_ecosystem", value); },
+    onPipIndexChange: (value) => { setPipIndex(value); writePreference("rlinks_pip_index", value); updateAndPersistSettings((current) => ({ ...current, pipIndex: value })); },
+    onCondaChannelsChange: (value) => { setCondaChannels(value); writePreference("rlinks_conda_channels", value.join("\n")); updateAndPersistSettings((current) => ({ ...current, condaChannels: value })); },
+    onRBinaryMirrorChange: (value) => { setRBinaryMirror(value); writePreference("rlinks_r_binary_mirror", value); },
     onPinnedMethodsChange: (value) => updateAndPersistSettings((current) => ({ ...current, pinnedMethods: value })),
     onApplySmartSuggestion: (suggestion) => { if (suggestion.action === "enableVerify") setVerifyInstall(true); else if (suggestion.value) actions.acceptInputValue(suggestion.value, "manual"); setStatus(`已应用智能建议：${suggestion.title}`); },
     onClearLogs: () => setLogs([]), onStatusChange: setStatus,
@@ -260,7 +277,9 @@ export function AppContent() {
     onMaxDependencyDepthChange: (value) => updateAndPersistSettings((current) => ({ ...current, maxDependencyDepth: value })),
     onMaxDependencyNodesChange: (value) => updateAndPersistSettings((current) => ({ ...current, maxDependencyNodes: value })),
     onSaveSettings: persistSettings, replaceSettingsFromUser, persistSettings,
-    onThemeChange: setCurrentTheme, onFontChange: setCurrentFont, onFontSizeChange: setCurrentFontSize, onCheckUpdates: update,
+    onThemeChange: (value) => { if (THEME_VALUES.includes(value as typeof THEME_VALUES[number])) setCurrentTheme(value as typeof THEME_VALUES[number]); },
+    onFontChange: (value) => { if (FONT_VALUES.includes(value as typeof FONT_VALUES[number])) setCurrentFont(value as typeof FONT_VALUES[number]); },
+    onFontSizeChange: (value) => { if (Number.isInteger(value) && value >= 12 && value <= 20) setCurrentFontSize(value); }, onCheckUpdates: update,
     onClearCache: async () => { try { await invoke("clear_package_cache"); setStatus("包缓存已清除"); } catch (error) { setStatus(`缓存清除失败: ${formatError(error)}`); } },
     onInputRulesChange: setInputRules, onReplaceInputRules: (next) => { setInputRules(next); void actions.saveInputRules(next); },
     uniqueFoundCount,

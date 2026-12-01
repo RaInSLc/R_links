@@ -43,7 +43,7 @@ function pipIndexValue(value: unknown, fallback: string) {
       url.hash ||
       /[\p{C}]/u.test(candidate)
     ) return fallback;
-    const path = url.pathname.replace(/\/+$/, "").replace(/\/simple$/, "");
+    const path = url.pathname.replace(/\/+$/, "").replace(/\/simple$/i, "");
     return `${url.origin}${path}`;
   } catch {
     return fallback;
@@ -62,7 +62,7 @@ function condaChannelList(value: unknown, fallback: string[]) {
       list.indexOf(item) === index
     ))
     .slice(0, 20);
-  return channels;
+  return channels.length > 0 ? channels : [...fallback];
 }
 
 export function sanitizeImportedSettings(value: unknown, current: Settings): Settings {

@@ -175,7 +175,11 @@ fn enqueue_dependency_merges_roots_for_queued_package() {
         },
     );
 
-    let request = queue.pop_front().expect("共享依赖应只入队一次");
+    let mut request = queue.pop_front().expect("共享依赖应只入队一次");
+    merge_roots(
+        &mut request.path_roots,
+        pending_roots.remove(&request.package).unwrap_or_default(),
+    );
     assert_eq!(request.path_roots, vec!["root_a", "root_b"]);
     assert!(pending_roots.is_empty());
 }

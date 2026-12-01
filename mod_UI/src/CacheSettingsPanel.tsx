@@ -1,4 +1,4 @@
-import { useRef, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { PanelHeader } from "./components";
 import type { Settings } from "./types";
 
@@ -32,6 +32,12 @@ interface CacheSettingsPanelProps {
   onExportDiagnostics: () => Promise<void>;
 }
 
+const CACHE_PAGE_SIZE = 100;
+
+function cacheEntryKey(entry: PackageCacheEntry, index: number) {
+  return [entry.packageName, entry.source, entry.version, entry.repository, entry.realName, entry.cachedAt, index].join("\u0001");
+}
+
 export function CacheSettingsPanel({
   settings,
   cacheEntries,
@@ -49,6 +55,22 @@ export function CacheSettingsPanel({
   onExportDiagnostics,
 }: CacheSettingsPanelProps) {
   const fileCacheRef = useRef<HTMLInputElement>(null);
+  const [cacheQuery, setCacheQuery] = useState("");
+  const [cachePage, setCachePage] = useState(1);
+  const filteredEntries = useMemo(() => {
+    const query = cacheQuery.trim().toLocaleLowerCase();
+    if (!query) return cacheEntries;
+    return cacheEntries.filter((entry) => [entry.packageName, entry.source, entry.version, entry.repository, entry.realName]
+      .some((value) => value.toLocaleLowerCase().includes(query)));
+  }, [cacheEntries, cacheQuery]);
+  const pageCount = Math.max(1, Math.ceil(filteredEntries.length / CACHE_PAGE_SIZE));
+  const visibleEntries = filteredEntries.slice((cachePage - 1) * CACHE_PAGE_SIZE, cachePage * CACHE_PAGE_SIZE);
+  useEffect(() => {
+    setCachePage((current) => Math.min(current, pageCount));
+  }, [pageCount]);
+  useEffect(() => {
+    setCachePage(1);
+  }, [cacheQuery]);
   return (
     <section className="panel settings-panel">
       <PanelHeader step="缓存" title="包结果缓存" meta="避免重复检索" />
@@ -60,14 +82,35 @@ export function CacheSettingsPanel({
           <button className="button ghost" onClick={onExportCache} disabled={cacheBusy}>导出共享缓存</button>
           <button className="button ghost" onClick={() => fileCacheRef.current?.click()} disabled={cacheBusy}>导入共享缓存</button>
           <input ref={fileCacheRef} type="file" accept=".json" onChange={onImportCache} style={{ display: "none" }} />
-          <span style={{ color: "var(--muted)", fontSize: "12px" }}>{cacheEntries.length} 条</span>
+          <span style={{ color: "var(--muted)", fontSize: "12px" }}>{filteredEntries.length === cacheEntries.length ? `${cacheEntries.length} 条` : `${filteredEntries.length} / ${cacheEntries.length} 条`}</span>
         </div>
         <details className="sidebar-shortcuts" style={{ marginTop: "10px" }}>
           <summary style={{ listStyle: "none", cursor: "pointer", color: "var(--sidebar-summary-label)", fontSize: "13px", fontWeight: 600 }}>高级缓存操作</summary>
           <div style={{ marginTop: "10px" }}>
             <button className="button ghost danger-text" onClick={onClearInvalidated} disabled={cacheBusy}>清理失效项</button>
           </div>
-          {cacheEntries.length > 0 && <div style={{ marginTop: "10px" }}>{cacheEntries.map((entry) => <div key={`${entry.packageName}-${entry.source}-${entry.version}-${entry.repository}-${entry.realName}`} style={{ display: "flex", gap: "8px", alignItems: "center", borderBottom: "1px solid var(--line)", padding: "8px 0" }}><div style={{ minWidth: 0, flex: 1 }}><strong>{entry.packageName}</strong><small style={{ display: "block" }}>{entry.source} · {entry.version || "未知版本"} · {entry.invalidated ? "已失效" : entry.verifiedCount > 0 ? `已验证 ${entry.verifiedCount} 次` : "未验证"}</small></div><button className="button ghost" onClick={() => onDeleteCacheEntry(entry)} disabled={cacheBusy}>删除</button></div>)}</div>}
+          <input aria-label="筛选缓存条目" placeholder="筛选包名/来源/版本" value={cacheQuery} onChange={(event) => setCacheQuery(event.currentTarget.value)} style={{ marginTop: "10px" }} />
+          {visibleEntries.length > 0 && (
+            <div style={{ marginTop: "10px" }}>
+              {visibleEntries.map((entry, index) => (
+                <div key={cacheEntryKey(entry, index)} style={{ display: "flex", gap: "8px", alignItems: "center", borderBottom: "1px solid var(--line)", padding: "8px 0" }}>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <strong>{entry.packageName}</strong>
+                    <small style={{ display: "block" }}>{entry.source} · {entry.version || "未知版本"} · {entry.invalidated ? "已失效" : entry.verifiedCount > 0 ? `已验证 ${entry.verifiedCount} 次` : "未验证"}</small>
+                  </div>
+                  <button className="button ghost" onClick={() => onDeleteCacheEntry(entry)} disabled={cacheBusy}>删除</button>
+                </div>
+              ))}
+            </div>
+          )}
+          {filteredEntries.length > 0 && pageCount > 1 && (
+            <div style={{ display: "flex", gap: "8px", alignItems: "center", marginTop: "10px" }}>
+              <button className="button ghost" type="button" onClick={() => setCachePage((current) => Math.max(1, current - 1))} disabled={cachePage <= 1}>上一页</button>
+              <span style={{ color: "var(--muted)", fontSize: "12px" }}>第 {cachePage} / {pageCount} 页</span>
+              <button className="button ghost" type="button" onClick={() => setCachePage((current) => Math.min(pageCount, current + 1))} disabled={cachePage >= pageCount}>下一页</button>
+            </div>
+          )}
+          {cacheEntries.length > 0 && filteredEntries.length === 0 && <small style={{ display: "block", marginTop: "10px" }}>没有匹配的缓存条目</small>}
         </details>
       </div>
       <div className="field" style={{ margin: "0 17px", marginTop: "12px" }}>

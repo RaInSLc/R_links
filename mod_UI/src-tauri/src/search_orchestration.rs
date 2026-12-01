@@ -234,6 +234,7 @@ pub async fn search_packages(
                         return (task_results, task_logs);
                     }
                     let mut context = SearchContext {
+                        failure_kind: Default::default(),
                         log_emitter: None,
                         client: client_ref,
                         settings: settings_ref,
@@ -361,6 +362,7 @@ pub async fn search_packages(
         None
     };
 
+    log(app, run_id, &mut logs, &round_text.diagnostic_summary(MAX_SEARCH_HTTP_REQUESTS - budget.remaining()));
     let stage_timings = vec![
         crate::models::SearchStageTiming {
             stage: "缓存与输入".to_string(),
@@ -394,17 +396,18 @@ fn source_hint_matches_cache(hint: &str, source: &str) -> bool {
 
 fn deduplicate_search_inputs(packages: Vec<PackageInput>) -> Vec<PackageInput> {
     let mut unique = Vec::with_capacity(packages.len());
+    let mut seen = std::collections::HashSet::with_capacity(packages.len());
     for package in packages {
-        let duplicate = unique.iter().any(|existing: &PackageInput| {
-            existing.name.eq_ignore_ascii_case(&package.name)
-                && existing.version == package.version
-                && existing
-                    .source_hint
-                    .as_deref()
-                    .unwrap_or_default()
-                    .eq_ignore_ascii_case(package.source_hint.as_deref().unwrap_or_default())
-        });
-        if !duplicate {
+        let identity = (
+            package.name.to_ascii_lowercase(),
+            package.version.clone(),
+            package
+                .source_hint
+                .as_deref()
+                .unwrap_or_default()
+                .to_ascii_lowercase(),
+        );
+        if seen.insert(identity) {
             unique.push(package);
         }
     }
@@ -448,7 +451,6 @@ mod deduplication_tests {
         assert!(source_hint_matches_cache("BIOC", "biocGit"));
         assert!(!source_hint_matches_cache("github", "cran"));
     }
-
 }
 
 #[cfg(test)]
