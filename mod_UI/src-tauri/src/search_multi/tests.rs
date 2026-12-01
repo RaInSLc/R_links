@@ -10,6 +10,7 @@ async fn 已取消的检索不会发送请求() {
         &client,
         &cancelled,
         &budget,
+        Instant::now() + Duration::from_secs(5),
         "pip",
         "numpy",
         ">=1.0",
@@ -22,6 +23,32 @@ async fn 已取消的检索不会发送请求() {
     .await;
     assert!(!result.found);
     assert_eq!(budget.remaining(), 3);
+}
+
+#[tokio::test]
+async fn 已到截止时间的多生态请求不会发送网络请求() {
+    let client = Client::new();
+    let cancelled = AtomicBool::new(false);
+    let budget = RequestBudget::new(3);
+    let mut logs = Vec::new();
+    let result = search_one_multi(
+        &client,
+        &cancelled,
+        &budget,
+        Instant::now() - Duration::from_secs(1),
+        "pip",
+        "numpy",
+        ">=1.0",
+        "https://pypi.org",
+        &[],
+        0,
+        1,
+        &mut logs,
+    )
+    .await;
+    assert!(!result.found);
+    assert_eq!(result.status, "timeout");
+    assert_eq!(budget.remaining(), 2);
 }
 
 #[test]

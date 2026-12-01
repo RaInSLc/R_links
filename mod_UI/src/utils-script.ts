@@ -13,6 +13,8 @@ const SYSTEM_REQUIREMENT_PACKAGES: Record<string, [string, string, string]> = {
   curl: ["libcurl4-openssl-dev", "libcurl-devel", "curl"],
 };
 const PIP_INDEX_DEFAULT = "https://pypi.org";
+const MAX_PIP_INDEX_CHARS = 2048;
+const MAX_CONDA_CHANNEL_CHARS = 128;
 const PYTHON_PACKAGE_COMMAND_RE = new RegExp(
   "\\b(?:install\\.packages|BiocManager::install|remotes::install_|devtools::install_|install_url|install_github|packageVersion|library|require|cat|stop|message|warning)\\s*\\(",
 );
@@ -42,13 +44,23 @@ function resolvePipIndex(pipIndex: string): string {
 function assertPipIndexSafe(index: string) {
   if (!index) return;
   const url = new URL(index);
-  if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) {
+  if (
+    index.length > MAX_PIP_INDEX_CHARS ||
+    /[\p{C}]/u.test(index) ||
+    url.protocol !== "https:" ||
+    !url.hostname ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    url.pathname.split("/").some((segment) => segment.toLowerCase().replace(/%2e/g, ".") === "..")
+  ) {
     throw new Error("Pip 索引必须是不含凭据、查询参数和片段的 HTTPS 地址");
   }
 }
 
 function assertCondaChannelsValid(channels: string[]) {
-  if (channels.some((channel) => !CONDA_CHANNEL_RE.test(channel))) {
+  if (channels.some((channel) => channel.length > MAX_CONDA_CHANNEL_CHARS || !CONDA_CHANNEL_RE.test(channel))) {
     throw new Error("Conda 渠道名称无效");
   }
 }

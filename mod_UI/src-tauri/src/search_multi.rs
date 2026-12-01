@@ -287,6 +287,7 @@ pub async fn search(
                         client_ref,
                         cancelled_ref,
                         budget_ref,
+                        deadline,
                         &ecosystem_val,
                         &name,
                         &requested,

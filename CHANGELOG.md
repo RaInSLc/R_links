@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## [2026-12-01 15:29:59 +08:00] - mod_UI 多生态检索契约增强与 0.2.45 portable 构建
+
+- 多生态设置：Rust `Settings::normalized` 新增 Pip Index 归一化与 Conda channel 校验，拒绝非 HTTPS、凭据、查询/片段、上级路径和非法 channel；前端公共设置与导入设置同步清洗。
+- 多生态请求：Pip/Conda 元数据请求统一使用请求预算、主机并发许可、取消/截止时间和 8 MiB 响应体边界；响应体读取期间保持主机许可，补充截止时间和失败契约回归。
+- 测试：新增 Pip/Conda 设置安全边界、Pip Index/Conda channel 前端清洗、多生态截止时间请求回归；全量前端 297/297、Rust 352 passed / 4 ignored，4 个集成基准重跑通过。
+- 版本同步：`mod_UI/package.json`、`package-lock.json`、`src-tauri/tauri.conf.json`、`Cargo.toml`、`Cargo.lock` 由 0.2.44 递增至 0.2.45。
+- 构建：`npm run package:local` 成功生成 0.2.45 MSI、NSIS、签名文件、`latest.json` 和 portable EXE；本地签名与内置公钥 key id 匹配。
+- portable：`release\R_Package_Command_Center_0.2.45_portable.exe`，13,766,144 字节，SHA-256 `20c4f3b0d406088b124df1211c03ccde87c54ff9dfef367bf97fe672464d9ccc`；启动后持续运行 15 秒，测试结束后无残留 `mod_ui` 进程。
+- 门禁：`npm run check:size` 仍被既有 WIP 两个超 500 行 Rust 测试文件阻断；updater 本地签名和清单通过，但远端 `latest.json` 当前 HTTP 404，需发布 Release 后复验。
+
 ## [2026-12-01 11:50:32 +08:00] - mod_UI 优化增强与 0.2.44 portable 构建
 
 - 前端增强：`HistoryView` 对历史记录列表增加每页 100 条的分页渲染，保留当前筛选结果的跨页选择、复制、导出和批量删除语义；新增 205 条记录分页回归。

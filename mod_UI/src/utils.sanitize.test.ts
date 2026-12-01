@@ -192,6 +192,24 @@ describe("sanitizePublicSettings", () => {
     expect(sanitizePublicSettings({ archiveGithubMajorGap: -1 }).archiveGithubMajorGap).toBe(1);
     expect(sanitizePublicSettings({ archiveGithubMajorGap: 99 }).archiveGithubMajorGap).toBe(1);
   });
+
+  it("normalizes multi-ecosystem settings at the public boundary", () => {
+    const settings = sanitizePublicSettings({
+      pipIndex: "https://pypi.org/simple/",
+      condaChannels: [" conda-forge ", "conda-forge", "bad channel"],
+    });
+    expect(settings.pipIndex).toBe("https://pypi.org/simple");
+    expect(settings.condaChannels).toEqual(["conda-forge"]);
+  });
+
+  it("falls back when multi-ecosystem settings are unsafe", () => {
+    const settings = sanitizePublicSettings({
+      pipIndex: "http://user:pass@example.invalid?token=secret",
+      condaChannels: ["bad channel"],
+    });
+    expect(settings.pipIndex).toBe("https://pypi.org");
+    expect(settings.condaChannels).toEqual(["conda-forge", "bioconda"]);
+  });
 });
 
 describe("sanitizeSearchResponse", () => {

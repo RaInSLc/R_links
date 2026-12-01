@@ -30,6 +30,41 @@ function stringList(value: unknown, fallback: string[], maxLength: number, maxIt
   return items.length > 0 ? items : fallback;
 }
 
+function pipIndexValue(value: unknown, fallback: string) {
+  const candidate = stringValue(value, fallback, 2048).trim().replace(/\/+$/, "");
+  try {
+    const url = new URL(candidate);
+    if (
+      url.protocol !== "https:" ||
+      !url.hostname ||
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash ||
+      /[\p{C}]/u.test(candidate)
+    ) return fallback;
+    const path = url.pathname.replace(/\/+$/, "").replace(/\/simple$/, "");
+    return `${url.origin}${path}`;
+  } catch {
+    return fallback;
+  }
+}
+
+function condaChannelList(value: unknown, fallback: string[]) {
+  if (!Array.isArray(value)) return fallback;
+  const channels = value
+    .filter((item): item is string => typeof item === "string")
+    .map((item) => item.trim())
+    .filter((item, index, list) => (
+      item.length > 0 &&
+      item.length <= 128 &&
+      /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(item) &&
+      list.indexOf(item) === index
+    ))
+    .slice(0, 20);
+  return channels;
+}
+
 export function sanitizeImportedSettings(value: unknown, current: Settings): Settings {
   const raw = asRecord(value);
   const pinnedMethods = Array.isArray(raw.pinnedMethods)
@@ -63,6 +98,8 @@ export function sanitizeImportedSettings(value: unknown, current: Settings): Set
     maxDependencyDepth: numberValue(raw.maxDependencyDepth, current.maxDependencyDepth, 1, 5),
     includeLightDependencies: booleanValue(raw.includeLightDependencies, current.includeLightDependencies),
     maxDependencyNodes: numberValue(raw.maxDependencyNodes, current.maxDependencyNodes, 1, 500),
+    pipIndex: pipIndexValue(raw.pipIndex, current.pipIndex),
+    condaChannels: condaChannelList(raw.condaChannels, current.condaChannels),
     pinnedMethods: pinnedMethods.length > 0 ? pinnedMethods : current.pinnedMethods,
     aiEnabled: booleanValue(raw.aiEnabled, current.aiEnabled),
     aiEndpoint: stringValue(raw.aiEndpoint, current.aiEndpoint),

@@ -331,6 +331,33 @@ fn settings_private_mirror_defaults_and_round_trips() {
 }
 
 #[test]
+fn normalizes_pip_index_and_conda_channels() {
+    assert_eq!(
+        normalize_pip_index(" https://pypi.org/simple/ ").unwrap(),
+        "https://pypi.org"
+    );
+    assert_eq!(
+        normalize_conda_channels(&[" conda-forge ".into(), "bioconda".into(), "conda-forge".into()])
+            .unwrap(),
+        vec!["conda-forge", "bioconda"]
+    );
+}
+
+#[test]
+fn rejects_unsafe_multi_ecosystem_settings() {
+    for value in [
+        "http://pypi.org",
+        "https://user:pass@pypi.org",
+        "https://pypi.org/simple?token=secret",
+        "https://pypi.org/v1/../private",
+    ] {
+        assert!(normalize_pip_index(value).is_err(), "{value}");
+    }
+    assert!(normalize_conda_channels(&["conda forge".into()]).is_err());
+    assert!(normalize_conda_channels(&["/private".into()]).is_err());
+}
+
+#[test]
 fn generate_options_private_mirror_defaults_to_empty_for_old_callers() {
     assert!(GenerateOptions::default().private_mirror.is_empty());
     let parsed: GenerateOptions = serde_json::from_value(serde_json::json!({

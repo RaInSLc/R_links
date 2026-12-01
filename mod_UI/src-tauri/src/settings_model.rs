@@ -68,6 +68,66 @@ pub fn default_private_mirror() -> String {
     DEFAULT_PRIVATE_MIRROR_BASE.to_string()
 }
 
+pub fn normalize_pip_index(value: &str) -> Result<String, String> {
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        return Ok(default_pip_index());
+    }
+    if trimmed.len() > MAX_FIELD_CHARS || trimmed.chars().any(char::is_control) {
+        return Err("Pip Index 地址包含非法字符或长度过长".to_string());
+    }
+    let parsed = url::Url::parse(trimmed).map_err(|_| "Pip Index 地址格式无效".to_string())?;
+    if parsed.scheme() != "https"
+        || parsed.host_str().is_none()
+        || !parsed.username().is_empty()
+        || parsed.password().is_some()
+        || parsed.query().is_some()
+        || parsed.fragment().is_some()
+    {
+        return Err("Pip Index 必须是不含凭据、查询参数和片段的 HTTPS 地址".to_string());
+    }
+    let raw_path = trimmed
+        .split("://")
+        .nth(1)
+        .unwrap_or_default()
+        .split(['?', '#'])
+        .next()
+        .unwrap_or_default();
+    if raw_path.split(['/', '\\']).any(|segment| {
+        segment.to_ascii_lowercase().replace("%2e", ".") == ".."
+    }) {
+        return Err("Pip Index 地址不允许包含上级路径".to_string());
+    }
+    let mut path = parsed.path().trim_end_matches('/').to_string();
+    if path.ends_with("/simple") {
+        path.truncate(path.len() - "/simple".len());
+    }
+    let mut normalized = parsed;
+    normalized.set_path(path.trim_end_matches('/'));
+    Ok(normalized.to_string().trim_end_matches('/').to_string())
+}
+
+pub fn normalize_conda_channels(values: &[String]) -> Result<Vec<String>, String> {
+    let mut channels = Vec::new();
+    for value in values.iter().map(|item| item.trim()).filter(|item| !item.is_empty()) {
+        if value.len() > 128
+            || !value.chars().next().is_some_and(|c| c.is_ascii_alphanumeric())
+            || !value
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+        {
+            return Err("Conda 渠道名称无效".to_string());
+        }
+        if !channels.iter().any(|existing| existing == value) {
+            channels.push(value.to_string());
+        }
+        if channels.len() == 20 {
+            break;
+        }
+    }
+    Ok(channels)
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct PublicSettings {
@@ -168,14 +228,8 @@ impl Settings {
             include_light_dependencies: self.include_light_dependencies,
             max_dependency_nodes: self.max_dependency_nodes.clamp(1, 500),
             pinned_methods: normalize_pinned_methods(&self.pinned_methods),
-            pip_index: self.pip_index.trim().to_string(),
-            conda_channels: self
-                .conda_channels
-                .iter()
-                .map(|v| v.trim().to_string())
-                .filter(|v| !v.is_empty())
-                .take(20)
-                .collect(),
+            pip_index: normalize_pip_index(&self.pip_index)?,
+            conda_channels: normalize_conda_channels(&self.conda_channels)?,
             ai_enabled: self.ai_enabled,
             ai_endpoint: crate::ai_client::normalize_ai_endpoint(&self.ai_endpoint)?,
             ai_model: crate::ai_client::validate_ai_model(&self.ai_model)?,

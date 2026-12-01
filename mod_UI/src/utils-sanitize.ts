@@ -292,6 +292,38 @@ const PUBLIC_SETTINGS_PIP_FALLBACK = "https://pypi.org";
 const PUBLIC_SETTINGS_CONDA_FALLBACK = ["conda-forge", "bioconda"];
 const PUBLIC_SETTINGS_CONDA_MAX = 20;
 
+function sanitizePipIndex(value: unknown): string {
+  const candidate = safeText(value, 2048).trim().replace(/\/+$/, "");
+  try {
+    const url = new URL(candidate);
+    if (
+      url.protocol !== "https:" ||
+      !url.hostname ||
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash
+    ) return PUBLIC_SETTINGS_PIP_FALLBACK;
+    return candidate;
+  } catch {
+    return PUBLIC_SETTINGS_PIP_FALLBACK;
+  }
+}
+
+function sanitizeCondaChannels(value: unknown): string[] {
+  if (!Array.isArray(value)) return [...PUBLIC_SETTINGS_CONDA_FALLBACK];
+  const channels = value
+    .filter((item): item is string => typeof item === "string")
+    .map((item) => safeText(item, 128).trim())
+    .filter((item, index, list) => (
+      item.length > 0 &&
+      /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(item) &&
+      list.indexOf(item) === index
+    ))
+    .slice(0, PUBLIC_SETTINGS_CONDA_MAX);
+  return channels.length ? channels : [...PUBLIC_SETTINGS_CONDA_FALLBACK];
+}
+
 function clampedInteger(
   value: unknown,
   min: number,
@@ -333,14 +365,8 @@ export function sanitizePublicSettings(value: unknown): PublicSettings {
     includeLightDependencies: safeBoolean(s.includeLightDependencies),
     maxDependencyNodes: clampedInteger(s.maxDependencyNodes, 1, 500, 100),
     pinnedMethods: pinned.length ? pinned : [...DEFAULT_PINNED_METHODS],
-    pipIndex: safeText(s.pipIndex, MAX_RESULT_FIELD_CHARS) || PUBLIC_SETTINGS_PIP_FALLBACK,
-    condaChannels: Array.isArray(s.condaChannels)
-      ? s.condaChannels
-          .filter((v): v is string => typeof v === "string")
-          .map((v) => safeText(v, MAX_RESULT_FIELD_CHARS))
-          .filter(Boolean)
-          .slice(0, PUBLIC_SETTINGS_CONDA_MAX)
-      : PUBLIC_SETTINGS_CONDA_FALLBACK,
+    pipIndex: sanitizePipIndex(s.pipIndex),
+    condaChannels: sanitizeCondaChannels(s.condaChannels),
     aiEnabled: safeBoolean(s.aiEnabled),
     aiEndpoint: safeText(s.aiEndpoint, MAX_RESULT_FIELD_CHARS) || DEFAULT_AI_ENDPOINT,
     aiModel: safeText(s.aiModel, MAX_AI_MODEL_CHARS) || DEFAULT_AI_MODEL,
