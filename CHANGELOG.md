@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## [2026-12-03 16:34:03 +08:00] - 0.2.47 portable 构建（私有镜像精简版）
+
+- 版本同步：`mod_UI/package.json`、`package-lock.json`、`src-tauri/tauri.conf.json`、`Cargo.toml`、`Cargo.lock` 由 0.2.46 递增至 0.2.47。
+- 构建：在 `mod_UI` 下直接调用 `node node_modules/@tauri-apps/cli/tauri.js build --no-bundle`（继承完整环境，规避 npm 剥离 TEMP/TMP 导致的 LNK1104）；frontend `tsc && vite build` 通过，release profile 约 1m01s 编译完成。
+- portable：`release\R_Package_Command_Center_0.2.47_portable.exe`，13,799,936 字节，SHA-256 `829f019b6bb602aa630665c5f4b389ac0fc3ec2aeb6768ca40f20f30f6680ea3`；同步覆盖固定名 `release\R_Package_Command_Center_portable.exe`。
+- 冒烟：启动新 EXE 持续运行 12 秒未退出，测试结束后已关闭，残留 `mod_ui` 进程为 0；stdout/stderr 无输出错误。
+- 说明：本轮仅生成免安装 portable EXE，未生成 MSI/NSIS 安装器与 updater 签名产物（无发布要求）。
+
 ## [2026-12-03 16:28:09 +08:00] - 私有镜像脚本精简：setup.R 一行接管 + 子目录 GitHub 包名修复
 
 - 私有镜像头部：参考 home_download `readme-mirror.md`，脚本头部由内联的 `options(repos/BioC_mirror/timeout)`、`Sys.setenv(BIOCONDUCTOR_CONFIG_FILE)`、`Sys.setenv(R_BIOC_CONFIG_URL)` 四行，收敛为一行 `source("{base}/setup.R")`；由镜像端脚本一次性接管 CRAN、Bioconductor 与 GitHub，输出显著精简。
