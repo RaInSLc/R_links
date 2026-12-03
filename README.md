@@ -135,3 +135,9 @@ GitHub Token 在磁盘中保存为 `githubTokenProtected` 字段，旧版明文 
 - 网络代理只允许无凭据的 http、https、socks5 或 socks5h 主机端口形式，不允许用户名、密码、路径、查询参数或片段。
 - GitHub Token 不经 `load_settings` 回传前端，磁盘持久化使用 Windows DPAPI 保护。
 - `node_modules\`、`dist\`、`src-tauri\target\` 不应提交。
+
+## 9. 许可证（仅限非商业用途）
+
+本项目采用 **PolyForm Noncommercial License 1.0.0**（非商业许可），允许个人学习、研究、测试及非商业组织在非商业目的下使用、修改和分发；**禁止任何商业用途**。完整条款见仓库根目录 [`LICENSE`](LICENSE)，或访问 <https://polyformproject.org/licenses/noncommercial/1.0.0>。
+
+> 说明：该许可属于「源码公开、禁止商用」，并非 OSI 定义的开源许可。商业使用需另行取得作者书面授权。

@@ -1,6 +1,7 @@
 {
   "name": "mod_ui",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "version": "0.2.47",
   "type": "module",
   "scripts": {

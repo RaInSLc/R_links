@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## [2026-12-03 21:27:39 +08:00] - 采用非商业许可（PolyForm Noncommercial 1.0.0）
+
+- 许可：新增根目录 `LICENSE`，采用 **PolyForm Noncommercial License 1.0.0**，允许个人学习、研究、测试与非商业组织在非商业目的下使用/修改/分发，禁止任何商业用途；含 `Required Notice: Copyright (c) 2026 RaInSLc`。
+- 元数据：`mod_UI/package.json` 与 `package-lock.json` 增加 `"license": "SEE LICENSE IN LICENSE"`；`mod_UI/src-tauri/Cargo.toml` 增加 `license-file = "../../LICENSE"`（`cargo metadata` 解析通过）。
+- 文档：`README.md` 新增「9. 许可证（仅限非商业用途）」说明，并注明该许可属于「源码公开、禁止商用」，非 OSI 开源许可，商业使用需书面授权。
+- 说明：本轮仅新增许可与文档、未改动代码逻辑，未递增版本号（仍为 0.2.47）。
+
 ## [2026-12-03 16:34:03 +08:00] - 0.2.47 portable 构建（私有镜像精简版）
 
 - 版本同步：`mod_UI/package.json`、`package-lock.json`、`src-tauri/tauri.conf.json`、`Cargo.toml`、`Cargo.lock` 由 0.2.46 递增至 0.2.47。
