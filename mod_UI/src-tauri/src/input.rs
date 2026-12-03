@@ -370,12 +370,8 @@ pub fn parse_input_line(line: &str) -> Option<PackageInput> {
 pub fn extract_package_name(input: &str) -> String {
     let value = input.trim().trim_matches(['"', '\'']);
     if starts_with_http_scheme(value) {
-        if let Some(repository) = normalize_github_repository(value) {
-            return repository
-                .rsplit('/')
-                .next()
-                .unwrap_or(&repository)
-                .to_string();
+        if let Some(name) = github_repo_name(value) {
+            return name;
         }
         let file = value.rsplit('/').next().unwrap_or(value);
         // 归档文件名统一剥离扩展名与 `_`/`-` 版本号后缀，避免把版本并入包名。
@@ -404,6 +400,9 @@ pub fn extract_package_name(input: &str) -> String {
             return extract_package_name(value);
         }
         let without_ref = value.split('@').next().unwrap_or(value);
+        if let Some(name) = github_repo_name(without_ref) {
+            return name;
+        }
         return without_ref
             .rsplit('/')
             .next()
@@ -411,5 +410,8 @@ pub fn extract_package_name(input: &str) -> String {
             .to_string();
     }
 
+    if let Some(name) = github_repo_name(value) {
+        return name;
+    }
     value.rsplit('/').next().unwrap_or(value).to_string()
 }

@@ -1,12 +1,13 @@
 //! 「私有镜像」安装策略的地址拼装与脚本头部生成。
 //!
-//! 私有镜像把 CRAN、Bioconductor 与 GitHub 三类上游统一代理到同一个基地址
-//! （见 home_download README 第四节）：
+//! 私有镜像把 CRAN、Bioconductor 与 GitHub 三类上游统一代理到同一个基地址，
+//! 并由镜像端动态生成的 `{base}/setup.R` 在当前 R 会话内一次性接管
+//! （见 home_download `readme-mirror.md` 第 1 节）：
 //!
 //! - CRAN：`{base}/cran`
-//! - Bioconductor：`{base}/bioconductor`，其版本映射文件为 `{base}/bioconductor/config.yaml`
-//! - GitHub：`remotes::install_github(..., host = "{base}")`，host 必须是基地址本身，
-//!   不能带 `/github-api` 后缀（该路径只做 REST 代理，tarball 会跳转到外网）。
+//! - Bioconductor：`{base}/bioconductor`，版本映射为 `{base}/bioconductor/config.yaml`
+//! - GitHub：改写 `remotes` 内部 `build_url`，把 `api.github.com` 调用转到镜像，
+//!   因此 `install_github()` 无需再传 `host`。
 //!
 //! 本模块只负责“怎么拼地址、头部写什么”，路由决策仍在 `script_generation`。
 use crate::logic::*;
@@ -23,17 +24,13 @@ pub(crate) fn private_cran_repo(base: &str) -> String {
     format!("{base}/cran")
 }
 
-/// Bioconductor 仓库地址：`{base}/bioconductor`。
-pub(crate) fn private_bioc_repo(base: &str) -> String {
-    format!("{base}/bioconductor")
-}
-
-/// Bioconductor 版本映射文件：`{base}/bioconductor/config.yaml`。
+/// 统一接管脚本：`{base}/setup.R`。
 ///
-/// BiocManager 通过 `BIOCONDUCTOR_CONFIG_FILE` 读取它，remotes 通过
-/// `R_BIOC_CONFIG_URL` 读取它；两个变量互不相通，都必须设置。
-pub(crate) fn private_bioc_config(base: &str) -> String {
-    format!("{}/config.yaml", private_bioc_repo(base))
+/// 镜像端按请求主机动态生成该脚本，在当前 R 会话内同时设置 CRAN 仓库、
+/// `BioC_mirror`、两个 Bioconductor 版本映射变量、超时与下载方式，并改写
+/// `remotes` 内部 `build_url` 完成 GitHub 路由。生成脚本只需 `source()` 一行。
+pub(crate) fn private_setup_script(base: &str) -> String {
+    format!("{base}/setup.R")
 }
 
 /// 把 CRAN 归档包的公网 URL 映射到私有镜像下的同一路径。
@@ -120,20 +117,16 @@ pub(crate) fn route_private_archive(
 
 /// 生成脚本头部的私有镜像统一配置。
 ///
-/// 返回的每一行都是独立的 R 语句/注释，由调用方按 `\r\n` 拼接进脚本，
-/// 保证在生成任何安装命令之前完成仓库与环境变量设置。
+/// 只输出一条 `source("{base}/setup.R")`：由镜像端脚本一次性接管 CRAN、
+/// Bioconductor 与 GitHub，取代过去内联的 `repos`、`BioC_mirror`、
+/// `BIOCONDUCTOR_CONFIG_FILE`、`R_BIOC_CONFIG_URL` 四行配置。
 pub(crate) fn private_mirror_header(base: &str) -> Vec<String> {
-    let cran = escape_r(&private_cran_repo(base));
-    let bioc = escape_r(&private_bioc_repo(base));
-    let config = escape_r(&private_bioc_config(base));
     vec![
         format!(
-            "# [私有镜像: {} | CRAN/Bioconductor/GitHub 统一走私有镜像]",
+            "# [私有镜像: {} | 由 setup.R 统一接管 CRAN/Bioconductor/GitHub]",
             escape_r(base)
         ),
-        format!("options(repos = c(CRAN = \"{cran}\"), BioC_mirror = \"{bioc}\", timeout = 1800)"),
-        format!("Sys.setenv(BIOCONDUCTOR_CONFIG_FILE = \"{config}\")"),
-        format!("Sys.setenv(R_BIOC_CONFIG_URL = \"{config}\")"),
+        format!("source(\"{}\")", escape_r(&private_setup_script(base))),
     ]
 }
 

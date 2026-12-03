@@ -373,8 +373,8 @@ pub(crate) fn generate_script_inner(
             mirror: &command_mirror,
             install_dependencies: options.install_dependencies,
             r_lib_path: options.r_lib_path.trim(),
-            // GitHub 包通过 `host` 指向私有镜像；其它方法忽略该字段。
-            github_host: private_mirror.as_deref(),
+            // 私有镜像下 GitHub 路由由脚本头部的 setup.R 接管，无需再传 host。
+            github_host: None,
         })?);
     }
 

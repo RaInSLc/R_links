@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## [2026-12-03 16:28:09 +08:00] - 私有镜像脚本精简：setup.R 一行接管 + 子目录 GitHub 包名修复
+
+- 私有镜像头部：参考 home_download `readme-mirror.md`，脚本头部由内联的 `options(repos/BioC_mirror/timeout)`、`Sys.setenv(BIOCONDUCTOR_CONFIG_FILE)`、`Sys.setenv(R_BIOC_CONFIG_URL)` 四行，收敛为一行 `source("{base}/setup.R")`；由镜像端脚本一次性接管 CRAN、Bioconductor 与 GitHub，输出显著精简。
+- GitHub 路由：私有镜像下 `install_github()` 不再传 `host`，改由 `setup.R` 改写 `remotes` 内部 `build_url` 完成路由（符合 README 第 2.5 节）；历史解析仍保留带 `host` 旧命令的兼容识别。
+- 子目录包名：修复 `bnprks/BPCells/r` 之类 GitHub 子目录包把包名误取为末尾子目录 `r` 的问题；新增 `github_repo_name`，条件安装、验证与历史包名统一取仓库名 `BPCells`，并以 `(?:/segment)+` 正则让子目录 `install_github` 可被历史记录识别。
+- 测试：更新私有镜像回归（头部仅含 setup.R、GitHub 无 host、混合来源统一走镜像），新增子目录 GitHub 包用例；`cargo test --lib` 353 passed / 4 ignored，`node scripts/check_source_size.mjs` 通过。
+- 未执行：本轮仅改动后端脚本生成逻辑，未改前端源码，故未运行前端测试；未做打包与 EXE 冒烟（无版本递增与发布要求）。
+
 ## [2026-12-01 18:15:03 +08:00] - mod_UI 二次复审优化增强：设置节流、列表分页、算法索引与严格 updater
 
 - 设置编辑：新增安全的 `userPreferences` localStorage 适配器，对主题、字体、字号、生态、方法和输入偏好执行枚举/范围校验；设置文本字段保留编辑态，改为失焦或显式保存，并以 dirty 状态提示未保存修改；Pip/Conda/R 二进制源配置只在提交时更新后端和本地偏好。

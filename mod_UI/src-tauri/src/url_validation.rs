@@ -186,10 +186,17 @@ pub fn is_valid_package_name(value: &str) -> bool {
     chars.all(|character| character.is_ascii_alphanumeric() || matches!(character, '.' | '_' | '-'))
 }
 
+/// 从 GitHub 仓库标识（`owner/repo` 或 `owner/repo/subdir...`）提取包名（仓库名）。
+///
+/// 子目录包（如 `bnprks/BPCells/r`）的包名是仓库名 `BPCells`，不是末尾的子目录名 `r`；
+/// `remotes::install_github()` 识别的也是仓库名，条件安装与历史记录的包名都依赖它。
+pub(crate) fn github_repo_name(repository: &str) -> Option<String> {
+    let normalized = normalize_github_repository(repository)?;
+    normalized.split('/').nth(1).map(ToString::to_string)
+}
+
 pub(crate) fn local_package_name(value: &str) -> String {
-    normalize_github_repository(value)
-        .and_then(|repository| repository.rsplit('/').next().map(ToString::to_string))
-        .unwrap_or_else(|| value.to_string())
+    github_repo_name(value).unwrap_or_else(|| value.to_string())
 }
 
 pub fn is_valid_github_repository(value: &str) -> bool {

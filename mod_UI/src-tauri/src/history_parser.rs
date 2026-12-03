@@ -131,7 +131,7 @@ pub fn supported_history_command(command: &str) -> Option<String> {
             [
                 Regex::new(r#"^packageVersion\("[A-Za-z0-9._-]{1,128}"\)$"#).expect("固定 packageVersion 历史命令正则必须有效"),
                 Regex::new(r#"^BiocManager::install\("[A-Za-z0-9._-]{1,128}", update = FALSE, ask = FALSE, dependencies = (TRUE|FALSE)\)$"#).expect("固定 BiocManager 历史命令正则必须有效"),
-                Regex::new(r#"^remotes::install_github\("[A-Za-z0-9._-]{1,100}/[A-Za-z0-9._-]{1,100}", upgrade = "never", dependencies = (TRUE|FALSE)\)$"#)
+                Regex::new(r#"^remotes::install_github\("[A-Za-z0-9._-]{1,100}(?:/[A-Za-z0-9._-]{1,100})+", upgrade = "never", dependencies = (TRUE|FALSE)\)$"#)
                     .expect("固定 install_github 历史命令正则必须有效"),
                 Regex::new(
                     r#"^remotes::install_git\("https://git\.bioconductor\.org/packages/[A-Za-z0-9._-]{1,128}", ref = "RELEASE_[0-9]+_[0-9]+", upgrade = "never", dependencies = (TRUE|FALSE)\)$"#,
@@ -222,7 +222,7 @@ pub(crate) fn supported_private_mirror_repo(value: &str) -> bool {
 /// 私有镜像的 GitHub 命令：`host` 指向镜像基地址（不能带 `/github-api`）。
 pub(crate) fn supported_private_github_history_command(command: &str) -> bool {
     let regex = PRIVATE_GITHUB_HOST_RE.get_or_init(|| {
-        Regex::new(r#"^(?:remotes|devtools)::install_github\("[A-Za-z0-9._-]{1,100}/[A-Za-z0-9._-]{1,100}", host = "([^"\r\n]{1,2048})", upgrade = "never", dependencies = (TRUE|FALSE)\)$"#)
+        Regex::new(r#"^(?:remotes|devtools)::install_github\("[A-Za-z0-9._-]{1,100}(?:/[A-Za-z0-9._-]{1,100})+", host = "([^"\r\n]{1,2048})", upgrade = "never", dependencies = (TRUE|FALSE)\)$"#)
             .expect("固定私有镜像 install_github 历史命令正则必须有效")
     });
     regex

@@ -95,7 +95,7 @@ pub(crate) fn generate_command_from_spec(spec: &CommandSpec<'_>) -> Result<Strin
             let Some(repository) = normalize_github_repository(value) else {
                 return Err(format!("{value} 不是有效的 GitHub 仓库标识，应为 owner/repo"));
             };
-            package_name = repository.rsplit('/').next().unwrap_or(&repository).to_string();
+            package_name = github_repo_name(&repository).unwrap_or_else(|| repository.clone());
             let host_arg = match github_host {
                 Some(host) if !host.is_empty() => format!("host = \"{}\", ", escape_r(host)),
                 _ => String::new(),

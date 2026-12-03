@@ -2,8 +2,8 @@
 //!
 //! 覆盖四类风险：
 //! 1. 路由与智能路由一致（cran/bioc/github/归档 URL/指定版本）；
-//! 2. 脚本头部必须同时给出 CRAN、BioC 仓库与两个 Bioconductor 版本映射变量；
-//! 3. 生成的私有镜像脚本能被历史记录解析（脚本自身校验闭环）；
+//! 2. 脚本头部只 source 一次 `setup.R` 接管 CRAN/Bioconductor/GitHub，不再内联冗长配置；
+//! 3. 生成的私有镜像脚本能被历史记录解析（脚本自身校验闭环，含子目录 GitHub 包）；
 //! 4. 未选择私有镜像时既有输出不回归。
 #[cfg(test)]
 #[allow(unused_imports)]
@@ -58,7 +58,7 @@ mod tests {
     }
 
     #[test]
-    fn private_mirror_header_covers_cran_bioc_and_bioc_config() {
+    fn private_mirror_header_sources_setup_r() {
         let script = generate_script(
             "dplyr",
             &private_options(PRIVATE_BASE),
@@ -67,17 +67,16 @@ mod tests {
         .expect("私有镜像应可生成脚本");
 
         assert!(script.contains("# [私有镜像: "), "缺少私有镜像说明注释");
-        assert!(script.contains(&format!("{PRIVATE_BASE}/cran")));
-        assert!(script.contains(&format!("BioC_mirror = \"{PRIVATE_BASE}/bioconductor\"")));
-        assert!(script.contains(&format!(
-            "Sys.setenv(BIOCONDUCTOR_CONFIG_FILE = \"{PRIVATE_BASE}/bioconductor/config.yaml\")"
-        )));
-        assert!(script.contains(&format!(
-            "Sys.setenv(R_BIOC_CONFIG_URL = \"{PRIVATE_BASE}/bioconductor/config.yaml\")"
-        )));
-        assert!(script.contains("timeout = 1800"));
-        // 头部配置必须出现在第一条安装命令之前。
-        let header = script.find("BioC_mirror").expect("头部必须存在");
+        assert!(
+            script.contains(&format!("source(\"{PRIVATE_BASE}/setup.R\")")),
+            "缺少 setup.R 统一接管，实际脚本：{script}"
+        );
+        // 冗长的内联配置已收敛进 setup.R，不应再出现在生成的脚本里。
+        assert!(!script.contains("BioC_mirror"));
+        assert!(!script.contains("BIOCONDUCTOR_CONFIG_FILE"));
+        assert!(!script.contains("R_BIOC_CONFIG_URL"));
+        // setup.R 必须出现在第一条安装命令之前。
+        let header = script.find("setup.R").expect("头部必须存在");
         let install = script
             .find("remotes::install_version(")
             .expect("必须生成安装命令");
@@ -123,11 +122,11 @@ mod tests {
         .expect("生成脚本成功");
 
         assert!(script.contains("BiocManager::install(\"celldex\""));
-        assert!(script.contains(&format!("options(repos = c(CRAN = \"{PRIVATE_BASE}/cran\"), BioC_mirror = \"{PRIVATE_BASE}/bioconductor\"")));
+        assert!(script.contains(&format!("source(\"{PRIVATE_BASE}/setup.R\")")));
     }
 
     #[test]
-    fn private_mirror_github_install_sets_host_to_base() {
+    fn private_mirror_github_relies_on_setup_r_without_host() {
         let script = generate_script(
             "presto",
             &private_options(PRIVATE_BASE),
@@ -135,9 +134,34 @@ mod tests {
         )
         .expect("生成脚本成功");
 
-        assert!(script.contains(&format!("remotes::install_github(\"immunogenomics/presto\", host = \"{PRIVATE_BASE}\", upgrade = \"never\"")));
-        // host 必须是基地址，不能带 /github-api 后缀（该路径会把 tarball 跳回外网）。
+        assert!(script.contains(
+            "remotes::install_github(\"immunogenomics/presto\", upgrade = \"never\", dependencies = TRUE)"
+        ));
+        // GitHub 路由已由 setup.R 接管，不再传 host；也不能出现 /github-api 后缀。
+        assert!(!script.contains("host = "));
         assert!(!script.contains("Rpackages/github-api"));
+        assert!(script.contains(&format!("source(\"{PRIVATE_BASE}/setup.R\")")));
+    }
+
+    #[test]
+    fn private_mirror_subdir_github_uses_repo_name_not_subdir() {
+        let mut options = private_options(PRIVATE_BASE);
+        options.conditional = true;
+        let script = generate_script("bnprks/BPCells/r", &options, &[])
+            .expect("子目录 GitHub 包应可生成脚本");
+
+        assert!(
+            script.contains("remotes::install_github(\"bnprks/BPCells/r\", upgrade = \"never\""),
+            "应保留 owner/repo/subdir 形式，实际脚本：{script}"
+        );
+        // 子目录 `r` 不是包名，条件判断必须用仓库名 `BPCells`。
+        assert!(script.contains("requireNamespace(\"BPCells\", quietly = TRUE)"));
+        assert!(!script.contains("requireNamespace(\"r\", quietly = TRUE)"));
+
+        let records = build_history_records(&script);
+        assert_eq!(records.len(), 1, "子目录 install_github 必须被历史解析识别");
+        assert_eq!(records[0].package_name, "BPCells");
+        assert_eq!(records[0].tool_name, "GitHub");
     }
 
     #[test]
@@ -386,12 +410,12 @@ mod tests {
         assert_eq!(
             records.len(),
             1,
-            "带 host 的 install_github 必须被历史解析识别"
+            "setup.R 模式下的 install_github 必须被历史解析识别"
         );
         assert_eq!(records[0].tool_name, "GitHub");
-        assert!(records[0]
-            .command
-            .contains(&format!("host = \"{PRIVATE_BASE}\"")));
+        assert_eq!(records[0].package_name, "presto");
+        assert!(!records[0].command.contains("host = "));
+        // 旧脚本里的带 host 命令仍应被历史解析兼容（向后兼容，不再生成）。
         assert!(supported_private_github_history_command(&format!("remotes::install_github(\"owner/repo\", host = \"{PRIVATE_BASE}\", upgrade = \"never\", dependencies = TRUE)")));
         // host 带 /github-api 或凭据时必须拒绝。
         assert!(!supported_private_github_history_command(&format!(
@@ -456,8 +480,7 @@ mod tests {
         )
         .expect("混合来源应可生成脚本");
 
-        assert!(script.contains("BioC_mirror"));
-        assert!(script.contains("BIOCONDUCTOR_CONFIG_FILE"));
+        assert!(script.contains(&format!("source(\"{PRIVATE_BASE}/setup.R\")")));
         assert_public_hosts_absent(&script);
         // 四类来源分别指向私有镜像的对应子路径。
         assert!(script.contains(&format!(
@@ -467,7 +490,6 @@ mod tests {
             "remotes::install_url(\"{PRIVATE_BASE}/cran/src/contrib/Archive/oncoPredict/oncoPredict_0.2.0.tar.gz\""
         )));
         assert!(script.contains("BiocManager::install(\"celldex\""));
-        assert!(script.contains(&format!("BioC_mirror = \"{PRIVATE_BASE}/bioconductor\"")));
-        assert!(script.contains(&format!("host = \"{PRIVATE_BASE}\"")));
+        assert!(!script.contains("host = "));
     }
 }
