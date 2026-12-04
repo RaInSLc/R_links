@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## [2026-12-04 15:36:35 +08:00] - 拆分超限文件以恢复源码规模门禁
+
+- 背景：按 rustfmt 1.96.0 格式化后，`ai_client.rs` 由 493 增至 525 行、`search_orchestration.rs` 由 477 增至 512 行，超过 500 行上限，`check:size` 失败。
+- 拆分：将 `ai_client.rs` 的内联 `mod tests` 抽到 `ai_client_tests.rs`（`#[path]` 子模块）；将 `search_orchestration.rs` 的内联 `cache_lookup_tests` 抽到 `search_orchestration_cache_tests.rs`。仅移动测试代码，业务逻辑不变。
+- 验证：`node scripts/check_source_size.mjs` 通过；4 个文件 `rustfmt --check` 通过；`cargo test --lib` 353 passed / 4 ignored。
+
 ## [2026-12-04 15:30:49 +08:00] - 固定 CI 到 Rust 1.96.0 并修复 rustfmt 阻塞
 
 - CI/Release：`.github/workflows/ci.yml` 与 `release.yml` 的 `dtolnay/rust-toolchain@stable` 固定为 `@1.96.0`，与本地工具链一致，消除 1.96→1.100 的 rustfmt 行为漂移。
