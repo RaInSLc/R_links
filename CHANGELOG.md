@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## [2026-12-04 15:49:02 +08:00] - 落盘既有未提交优化工作并恢复 CI 全绿
+
+- 背景：此前 0.2.44–0.2.46 的功能改动一直停留在工作区未提交，导致已提交的 HEAD 实际无法编译（`DependencyNode.reason/repository`、`failure_kind`、`diagnostic_summary` 等仅存在于未提交代码），CI 在 clippy 阶段报编译错误。本轮把构成 0.2.47 构建的真实代码落盘。
+- 内容：纳入依赖重试（`dependency_retry`）、失败契约（`search_failure`/`FailureDetails`/`failureContract`）、请求预算与响应守卫（`search_json_budget`/`search_response_guard`/`search_text_budget`）、缓存指标与集成策略/性能测试，以及相关前后端测试。
+- 规模：`check:size` 因格式化后 `search_context.rs` 达 514 行，将其内联测试抽到 `search_context_tests.rs`（`#[path]` 子模块）；全仓 `cargo fmt` 通过。
+- 排除项：`.ai-iter/`、`mod_UI/报告/` 等 AI 过程产物未纳入提交。
+- 验证：`cargo fmt -- --check` 0 差异；`cargo clippy --all-targets --locked -- -D warnings` 通过；`cargo test --lib` 353 passed / 4 ignored；`npm run lint` 通过；`npm test -- --run` 297 passed；`npm run check:size` 通过。
+
 ## [2026-12-04 15:36:35 +08:00] - 拆分超限文件以恢复源码规模门禁
 
 - 背景：按 rustfmt 1.96.0 格式化后，`ai_client.rs` 由 493 增至 525 行、`search_orchestration.rs` 由 477 增至 512 行，超过 500 行上限，`check:size` 失败。
