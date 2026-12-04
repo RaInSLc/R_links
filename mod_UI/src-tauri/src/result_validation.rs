@@ -159,8 +159,10 @@ pub(crate) fn sanitize_search_result(result: &SearchResult) -> Option<SearchResu
     let requested_version = clean_result_version(&result.requested_version).unwrap_or_default();
     let latest_version = clean_result_version(&result.latest_version).unwrap_or_default();
     let source = clean_result_source(&result.source)?;
-    let repository =
-        crate::search_sanitize::clean_result_repository_for_generation(&source, &result.repository)?;
+    let repository = crate::search_sanitize::clean_result_repository_for_generation(
+        &source,
+        &result.repository,
+    )?;
     let clean_real_name = clean_result_package(&result.real_name);
     let real_name_is_valid = clean_real_name.is_some();
     let real_name = clean_real_name.unwrap_or_else(|| package.clone());

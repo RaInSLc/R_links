@@ -37,8 +37,8 @@ jobs:
           }
           Write-Host 'Version check passed!'
 
-      - name: install Rust stable
-        uses: dtolnay/rust-toolchain@stable
+      - name: install Rust 1.96.0
+        uses: dtolnay/rust-toolchain@1.96.0
         with:
           components: clippy, rustfmt
 

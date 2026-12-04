@@ -93,9 +93,10 @@ pub fn normalize_pip_index(value: &str) -> Result<String, String> {
         .split(['?', '#'])
         .next()
         .unwrap_or_default();
-    if raw_path.split(['/', '\\']).any(|segment| {
-        segment.to_ascii_lowercase().replace("%2e", ".") == ".."
-    }) {
+    if raw_path
+        .split(['/', '\\'])
+        .any(|segment| segment.to_ascii_lowercase().replace("%2e", ".") == "..")
+    {
         return Err("Pip Index 地址不允许包含上级路径".to_string());
     }
     let mut path = parsed.path().trim_end_matches('/').to_string();
@@ -109,9 +110,16 @@ pub fn normalize_pip_index(value: &str) -> Result<String, String> {
 
 pub fn normalize_conda_channels(values: &[String]) -> Result<Vec<String>, String> {
     let mut channels = Vec::new();
-    for value in values.iter().map(|item| item.trim()).filter(|item| !item.is_empty()) {
+    for value in values
+        .iter()
+        .map(|item| item.trim())
+        .filter(|item| !item.is_empty())
+    {
         if value.len() > 128
-            || !value.chars().next().is_some_and(|c| c.is_ascii_alphanumeric())
+            || !value
+                .chars()
+                .next()
+                .is_some_and(|c| c.is_ascii_alphanumeric())
             || !value
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))

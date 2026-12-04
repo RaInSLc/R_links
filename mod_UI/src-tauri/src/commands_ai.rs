@@ -33,8 +33,7 @@ pub(crate) async fn ai_analyze_search(
     let settings = load_existing_settings_for_runtime(&app)?;
     require_ai_enabled(&settings)?;
     let question = question.unwrap_or_default();
-    let messages =
-        ai_client::build_analysis_messages(&input, &results, &logs, question.trim());
+    let messages = ai_client::build_analysis_messages(&input, &results, &logs, question.trim());
     ai_client::chat(
         &settings.proxy,
         &settings.ai_endpoint,

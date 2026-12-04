@@ -136,7 +136,9 @@ pub(crate) async fn fetch_description(
         // 通过轮次缓存共享一次实际下载，失败不入缓存。
         let text = match round_text.dependency_cell(&url) {
             Some(cell) => cell
-                .get_or_try_init(|| fetch_dependency_text(client, &url, cancelled, budget, deadline))
+                .get_or_try_init(|| {
+                    fetch_dependency_text(client, &url, cancelled, budget, deadline)
+                })
                 .await
                 .map(|value| value.clone())?,
             None => fetch_dependency_text(client, &url, cancelled, budget, deadline).await?,
@@ -164,7 +166,9 @@ async fn fetch_dependency_text(
     deadline: Instant,
 ) -> Result<Option<String>, String> {
     let parsed = url::Url::parse(url).map_err(|_| "依赖元数据 URL 无效".to_string())?;
-    let host = parsed.host_str().ok_or_else(|| "依赖元数据主机无效".to_string())?;
+    let host = parsed
+        .host_str()
+        .ok_or_else(|| "依赖元数据主机无效".to_string())?;
     // 复用轮次内的主机限流器，许可持续到响应体读取结束。
     let _host_permit = budget.acquire_host(host, cancelled, deadline).await?;
     budget.try_acquire()?;

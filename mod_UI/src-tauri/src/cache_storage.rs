@@ -82,7 +82,10 @@ mod import_tests {
     fn 重叠导入返回零而全新导入返回实际条数() {
         let mut existing = HashMap::new();
         for name in ["dplyr", "tidyr"] {
-            existing.insert(package_cache_key("cran", name, ""), entry(name, "cran", "100"));
+            existing.insert(
+                package_cache_key("cran", name, ""),
+                entry(name, "cran", "100"),
+            );
         }
         // 重叠导入：相同 key 相同时间戳不应覆盖，新增条数必须为 0（修复前误报容量差）。
         let overlap = vec![entry("dplyr", "cran", "100"), entry("tidyr", "cran", "100")];
@@ -119,7 +122,10 @@ mod import_tests {
         let (bounded, inserted) = merge_import_entries(&existing, imported, 1000);
         assert_eq!(inserted, 0);
         assert_eq!(bounded.len(), 1);
-        assert_eq!(bounded.values().next().map(|e| e.cached_at.as_str()), Some("200"));
+        assert_eq!(
+            bounded.values().next().map(|e| e.cached_at.as_str()),
+            Some("200")
+        );
     }
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]

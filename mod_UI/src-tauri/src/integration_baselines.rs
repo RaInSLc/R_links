@@ -95,14 +95,16 @@ async fn dependency_requests_respect_host_limit() {
         ..Default::default()
     };
     let budget = crate::search::RequestBudget::new(100);
-    let roots: Vec<_> = (0..12).map(|index| SearchResult {
-        package: format!("dep{index}"),
-        real_name: format!("dep{index}"),
-        latest_version: "1.0".into(),
-        source: "cran".into(),
-        found: true,
-        ..Default::default()
-    }).collect();
+    let roots: Vec<_> = (0..12)
+        .map(|index| SearchResult {
+            package: format!("dep{index}"),
+            real_name: format!("dep{index}"),
+            latest_version: "1.0".into(),
+            source: "cran".into(),
+            found: true,
+            ..Default::default()
+        })
+        .collect();
     let graph = crate::dependency::resolve_dependencies_inner(
         None,
         &reqwest::Client::builder().no_proxy().build().unwrap(),
@@ -119,7 +121,10 @@ async fn dependency_requests_respect_host_limit() {
     assert_eq!(graph.nodes.len(), 12);
     assert_eq!(fixture.requests.load(Ordering::SeqCst), 12);
     assert_eq!(budget.remaining(), 88);
-    assert!(peak <= crate::search::MAX_HOST_IN_FLIGHT_REQUESTS, "主机并发峰值为 {peak}");
+    assert!(
+        peak <= crate::search::MAX_HOST_IN_FLIGHT_REQUESTS,
+        "主机并发峰值为 {peak}"
+    );
 }
 
 #[tokio::test]

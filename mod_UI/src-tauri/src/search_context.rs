@@ -4,11 +4,11 @@ use regex::Regex;
 use reqwest::{Client, RequestBuilder};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::future::Future;
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::future::Future;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::OnceLock;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
@@ -223,10 +223,7 @@ impl RoundTextCache {
     }
 
     /// 返回无鉴权 JSON 请求的轮次级共享单元；GitHub API 请求不使用此缓存。
-    pub(crate) fn json_cell(
-        &self,
-        url: &str,
-    ) -> Option<Arc<tokio::sync::OnceCell<Option<Value>>>> {
+    pub(crate) fn json_cell(&self, url: &str) -> Option<Arc<tokio::sync::OnceCell<Option<Value>>>> {
         shared_cell_from(&self.json, url, MAX_SHARED_TEXT_ENTRIES)
     }
 }
@@ -395,14 +392,29 @@ mod tests {
         let deadline = Instant::now() + Duration::from_secs(2);
         let mut permits = Vec::new();
         for _ in 0..MAX_HOST_IN_FLIGHT_REQUESTS {
-            permits.push(budget.acquire_host("api.github.com", &cancelled, deadline).await.unwrap());
+            permits.push(
+                budget
+                    .acquire_host("api.github.com", &cancelled, deadline)
+                    .await
+                    .unwrap(),
+            );
         }
         let waiting = budget.acquire_host("API.GITHUB.COM", &cancelled, deadline);
         tokio::pin!(waiting);
-        assert!(tokio::time::timeout(Duration::from_millis(20), &mut waiting).await.is_err());
-        let other = budget.acquire_host("cloud.r-project.org", &cancelled, deadline).await.unwrap();
+        assert!(
+            tokio::time::timeout(Duration::from_millis(20), &mut waiting)
+                .await
+                .is_err()
+        );
+        let other = budget
+            .acquire_host("cloud.r-project.org", &cancelled, deadline)
+            .await
+            .unwrap();
         drop(permits.pop());
-        let released = tokio::time::timeout(Duration::from_millis(100), &mut waiting).await.unwrap().unwrap();
+        let released = tokio::time::timeout(Duration::from_millis(100), &mut waiting)
+            .await
+            .unwrap()
+            .unwrap();
         drop((other, released));
         assert_eq!(budget.remaining(), 10);
     }
@@ -414,9 +426,16 @@ mod tests {
         let deadline = Instant::now() + Duration::from_secs(2);
         let mut permits = Vec::new();
         for _ in 0..MAX_HOST_IN_FLIGHT_REQUESTS {
-            permits.push(budget.acquire_host("api.github.com", &cancelled, deadline).await.unwrap());
+            permits.push(
+                budget
+                    .acquire_host("api.github.com", &cancelled, deadline)
+                    .await
+                    .unwrap(),
+            );
         }
-        let expired = budget.acquire_host("api.github.com", &cancelled, Instant::now()).await;
+        let expired = budget
+            .acquire_host("api.github.com", &cancelled, Instant::now())
+            .await;
         assert_eq!(expired.unwrap_err(), "检索任务超时");
         let waiting = budget.acquire_host("api.github.com", &cancelled, deadline);
         let cancel = async {
@@ -427,7 +446,10 @@ mod tests {
         assert_eq!(stopped.unwrap_err(), SEARCH_STOPPED_ERROR);
         cancelled.store(false, Ordering::SeqCst);
         drop(permits);
-        assert!(budget.acquire_host("api.github.com", &cancelled, deadline).await.is_ok());
+        assert!(budget
+            .acquire_host("api.github.com", &cancelled, deadline)
+            .await
+            .is_ok());
     }
 
     #[tokio::test]

@@ -66,9 +66,11 @@ pub(crate) fn normalize_ai_endpoint(value: &str) -> Result<String, String> {
     // URL 解析会折叠上级路径，必须在规范化前检查原始路径段。
     let raw_address = trimmed.split("://").nth(1).unwrap_or_default();
     let raw_path = raw_address.split(['?', '#']).next().unwrap_or_default();
-    if raw_path.split(['/', '\\']).skip(1).any(|segment| {
-        segment.to_ascii_lowercase().replace("%2e", ".") == ".."
-    }) {
+    if raw_path
+        .split(['/', '\\'])
+        .skip(1)
+        .any(|segment| segment.to_ascii_lowercase().replace("%2e", ".") == "..")
+    {
         return Err("AI 接口地址不允许包含上级路径".to_string());
     }
     let parsed = url::Url::parse(trimmed).map_err(|_| "AI 接口地址格式无效".to_string())?;
@@ -81,7 +83,9 @@ pub(crate) fn normalize_ai_endpoint(value: &str) -> Result<String, String> {
     if parsed.query().is_some() || parsed.fragment().is_some() {
         return Err("AI 接口地址不允许包含查询参数或片段".to_string());
     }
-    let host = parsed.host_str().ok_or_else(|| "AI 接口地址缺少主机名".to_string())?;
+    let host = parsed
+        .host_str()
+        .ok_or_else(|| "AI 接口地址缺少主机名".to_string())?;
     let mut path = parsed.path().trim_end_matches('/').to_string();
     if path.ends_with("/chat/completions") {
         path.truncate(path.len() - "/chat/completions".len());
@@ -89,20 +93,38 @@ pub(crate) fn normalize_ai_endpoint(value: &str) -> Result<String, String> {
         path.truncate(path.len() - "/models".len());
     }
     let path = path.trim_end_matches('/');
-    let base_path = if path.is_empty() { "/v1".to_string() } else { path.to_string() };
+    let base_path = if path.is_empty() {
+        "/v1".to_string()
+    } else {
+        path.to_string()
+    };
     if base_path.split('/').any(|segment| segment == "..") {
         return Err("AI 接口地址不允许包含上级路径".to_string());
     }
-    let port = parsed.port().map(|value| format!(":{value}")).unwrap_or_default();
-    Ok(format!("{}://{}{}{}", parsed.scheme(), host, port, base_path))
+    let port = parsed
+        .port()
+        .map(|value| format!(":{value}"))
+        .unwrap_or_default();
+    Ok(format!(
+        "{}://{}{}{}",
+        parsed.scheme(),
+        host,
+        port,
+        base_path
+    ))
 }
 
 pub(crate) fn validate_ai_key(value: &str) -> Result<String, String> {
     let trimmed = value.trim();
     if trimmed.len() > MAX_AI_KEY_CHARS {
-        return Err(format!("AI 密钥长度超过限制，最多允许 {MAX_AI_KEY_CHARS} 字节"));
+        return Err(format!(
+            "AI 密钥长度超过限制，最多允许 {MAX_AI_KEY_CHARS} 字节"
+        ));
     }
-    if trimmed.chars().any(|character| !character.is_ascii_graphic()) {
+    if trimmed
+        .chars()
+        .any(|character| !character.is_ascii_graphic())
+    {
         return Err("AI 密钥只能包含可见 ASCII 字符，不能包含空白".to_string());
     }
     Ok(trimmed.to_string())
@@ -111,7 +133,9 @@ pub(crate) fn validate_ai_key(value: &str) -> Result<String, String> {
 pub(crate) fn validate_ai_model(value: &str) -> Result<String, String> {
     let trimmed = value.trim();
     if trimmed.len() > MAX_AI_MODEL_CHARS {
-        return Err(format!("AI 模型名称过长，最多允许 {MAX_AI_MODEL_CHARS} 字节"));
+        return Err(format!(
+            "AI 模型名称过长，最多允许 {MAX_AI_MODEL_CHARS} 字节"
+        ));
     }
     if trimmed
         .chars()
@@ -181,7 +205,10 @@ fn auth_request(request: reqwest::RequestBuilder, api_key: &str) -> reqwest::Req
 fn extract_chat_text(value: &serde_json::Value) -> Option<String> {
     let choices = value.get("choices")?.as_array()?;
     let choice = choices.first()?;
-    if let Some(content) = choice.get("message").and_then(|message| message.get("content")) {
+    if let Some(content) = choice
+        .get("message")
+        .and_then(|message| message.get("content"))
+    {
         if let Some(text) = content.as_str() {
             return Some(text.to_string());
         }
@@ -196,7 +223,10 @@ fn extract_chat_text(value: &serde_json::Value) -> Option<String> {
             }
         }
     }
-    choice.get("text").and_then(|text| text.as_str()).map(str::to_string)
+    choice
+        .get("text")
+        .and_then(|text| text.as_str())
+        .map(str::to_string)
 }
 
 pub(crate) async fn chat(
@@ -256,10 +286,15 @@ pub(crate) async fn chat(
     }
     let parsed: serde_json::Value =
         serde_json::from_str(&text).map_err(|_| "AI 接口返回的不是有效 JSON".to_string())?;
-    if let Some(error) = parsed.get("error").and_then(|value| value.get("message")).and_then(|value| value.as_str()) {
+    if let Some(error) = parsed
+        .get("error")
+        .and_then(|value| value.get("message"))
+        .and_then(|value| value.as_str())
+    {
         return Err(format!("AI 接口错误: {}", sanitize_text(error, 300)));
     }
-    let content = extract_chat_text(&parsed).ok_or_else(|| "AI 接口响应缺少 choices.message.content".to_string())?;
+    let content = extract_chat_text(&parsed)
+        .ok_or_else(|| "AI 接口响应缺少 choices.message.content".to_string())?;
     let content = sanitize_text(content.trim(), MAX_AI_OUTPUT_CHARS);
     if content.is_empty() {
         return Err("AI 返回内容为空".to_string());
@@ -355,7 +390,11 @@ pub(crate) fn build_analysis_messages(
     });
     user.push_str("\n\n## 输入包列表\n");
     let input_text = truncate_chars(input.trim(), 6_000);
-    user.push_str(if input_text.is_empty() { "（无）" } else { &input_text });
+    user.push_str(if input_text.is_empty() {
+        "（无）"
+    } else {
+        &input_text
+    });
     user.push_str("\n\n## 检索结果\n");
     if results.is_empty() {
         user.push_str("（无检索结果）\n");
@@ -385,8 +424,14 @@ pub(crate) fn build_analysis_messages(
         }
     }
     vec![
-        AiMessage { role: "system".to_string(), content: system.to_string() },
-        AiMessage { role: "user".to_string(), content: truncate_chars(&user, MAX_AI_PROMPT_CHARS) },
+        AiMessage {
+            role: "system".to_string(),
+            content: system.to_string(),
+        },
+        AiMessage {
+            role: "user".to_string(),
+            content: truncate_chars(&user, MAX_AI_PROMPT_CHARS),
+        },
     ]
 }
 
@@ -436,7 +481,10 @@ mod tests {
         assert_eq!(validate_ai_key(" wbk_test ").unwrap(), "wbk_test");
         assert!(validate_ai_key("bad key").is_err());
         assert_eq!(validate_ai_model("gpt-4o-mini").unwrap(), "gpt-4o-mini");
-        assert_eq!(validate_ai_model("org/model:latest").unwrap(), "org/model:latest");
+        assert_eq!(
+            validate_ai_model("org/model:latest").unwrap(),
+            "org/model:latest"
+        );
         assert!(validate_ai_model("模型").is_err());
     }
 

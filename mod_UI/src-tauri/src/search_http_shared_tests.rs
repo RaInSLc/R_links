@@ -55,13 +55,25 @@ mod tests {
 
         let mut logs = Vec::new();
         let mut first = build_context(
-            &client, &settings, &cancelled, &budget, &timed_out, &round_text, &mut logs,
+            &client,
+            &settings,
+            &cancelled,
+            &budget,
+            &timed_out,
+            &round_text,
+            &mut logs,
         );
         let first_text = get_text(&mut first, url).await.unwrap();
 
         let mut logs2 = Vec::new();
         let mut second = build_context(
-            &client, &settings, &cancelled, &budget, &timed_out, &round_text, &mut logs2,
+            &client,
+            &settings,
+            &cancelled,
+            &budget,
+            &timed_out,
+            &round_text,
+            &mut logs2,
         );
         let second_text = get_text(&mut second, url).await.unwrap();
 
@@ -96,15 +108,30 @@ mod tests {
 
         let mut logs = Vec::new();
         let mut first = build_context(
-            &client, &settings, &cancelled, &budget, &timed_out, &round_text, &mut logs,
+            &client,
+            &settings,
+            &cancelled,
+            &budget,
+            &timed_out,
+            &round_text,
+            &mut logs,
         );
         assert!(get_text(&mut first, url).await.is_err());
 
         let mut logs2 = Vec::new();
         let mut second = build_context(
-            &client, &settings, &cancelled, &budget, &timed_out, &round_text, &mut logs2,
+            &client,
+            &settings,
+            &cancelled,
+            &budget,
+            &timed_out,
+            &round_text,
+            &mut logs2,
         );
-        assert_eq!(get_text(&mut second, url).await.unwrap(), Some("ok".to_string()));
+        assert_eq!(
+            get_text(&mut second, url).await.unwrap(),
+            Some("ok".to_string())
+        );
 
         MOCK_GET_TEXT.with(|mock| *mock.borrow_mut() = None);
         assert_eq!(calls.get(), 2, "失败的请求不应写入轮次缓存");
@@ -131,13 +158,25 @@ mod tests {
 
         let mut logs = Vec::new();
         let mut first = build_context(
-            &client, &settings, &cancelled, &budget, &timed_out, &round_text, &mut logs,
+            &client,
+            &settings,
+            &cancelled,
+            &budget,
+            &timed_out,
+            &round_text,
+            &mut logs,
         );
         let first_value = get_json(&mut first, url).await.unwrap();
 
         let mut logs2 = Vec::new();
         let mut second = build_context(
-            &client, &settings, &cancelled, &budget, &timed_out, &round_text, &mut logs2,
+            &client,
+            &settings,
+            &cancelled,
+            &budget,
+            &timed_out,
+            &round_text,
+            &mut logs2,
         );
         let second_value = get_json(&mut second, url).await.unwrap();
 
@@ -171,13 +210,25 @@ mod tests {
         let url = "https://r-universe.dev/api/search?q=package%3Ademo&limit=1";
         let mut logs = Vec::new();
         let mut first = build_context(
-            &client, &settings, &cancelled, &budget, &timed_out, &round_text, &mut logs,
+            &client,
+            &settings,
+            &cancelled,
+            &budget,
+            &timed_out,
+            &round_text,
+            &mut logs,
         );
         assert!(get_json(&mut first, url).await.is_err());
 
         let mut logs2 = Vec::new();
         let mut second = build_context(
-            &client, &settings, &cancelled, &budget, &timed_out, &round_text, &mut logs2,
+            &client,
+            &settings,
+            &cancelled,
+            &budget,
+            &timed_out,
+            &round_text,
+            &mut logs2,
         );
         assert!(get_json(&mut second, url).await.is_ok());
 
@@ -203,22 +254,39 @@ mod tests {
         let budget = RequestBudget::new(10);
         let timed_out = AtomicBool::new(false);
         let round_text = RoundTextCache::new();
-        let url = "https://api.github.com/search/repositories?q=demo+language%3AR&sort=stars&per_page=10";
+        let url =
+            "https://api.github.com/search/repositories?q=demo+language%3AR&sort=stars&per_page=10";
 
         let mut logs = Vec::new();
         let mut first = build_context(
-            &client, &settings, &cancelled, &budget, &timed_out, &round_text, &mut logs,
+            &client,
+            &settings,
+            &cancelled,
+            &budget,
+            &timed_out,
+            &round_text,
+            &mut logs,
         );
         get_json(&mut first, url).await.unwrap();
 
         let mut logs2 = Vec::new();
         let mut second = build_context(
-            &client, &settings, &cancelled, &budget, &timed_out, &round_text, &mut logs2,
+            &client,
+            &settings,
+            &cancelled,
+            &budget,
+            &timed_out,
+            &round_text,
+            &mut logs2,
         );
         get_json(&mut second, url).await.unwrap();
 
         MOCK_GET_JSON.with(|mock| *mock.borrow_mut() = None);
-        assert_eq!(calls.get(), 2, "带 Token 的 GitHub API 请求不得共享 JSON 缓存");
+        assert_eq!(
+            calls.get(),
+            2,
+            "带 Token 的 GitHub API 请求不得共享 JSON 缓存"
+        );
     }
 
     #[test]
@@ -245,6 +313,8 @@ mod tests {
         for index in 0..MAX_DEPENDENCY_TEXT_ENTRIES {
             let _ = cache.dependency_cell(&format!("https://bioconductor.org/fill-{index}"));
         }
-        assert!(cache.dependency_cell("https://bioconductor.org/overflow").is_none());
+        assert!(cache
+            .dependency_cell("https://bioconductor.org/overflow")
+            .is_none());
     }
 }

@@ -225,10 +225,18 @@ pub(crate) fn has_found_result_for_package(results: &[SearchResult], package_nam
 pub(crate) fn is_retryable_error(error: &str) -> bool {
     const RETRYABLE_KEYWORDS: &[&str] = &[
         // 中文错误消息关键词（保持既有判定范围）
-        "超时", "限流", "网络", "请求",
+        "超时",
+        "限流",
+        "网络",
+        "请求",
         // reqwest / hyper 底层英文错误关键词
-        "error sending request", "timed out", "timeout", "connection",
-        "channel closed", "temporarily unavailable", "temporary failure",
+        "error sending request",
+        "timed out",
+        "timeout",
+        "connection",
+        "channel closed",
+        "temporarily unavailable",
+        "temporary failure",
     ];
     let lowered = error.to_lowercase();
     RETRYABLE_KEYWORDS

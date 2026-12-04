@@ -15,8 +15,7 @@ mod tests {
                 assert_eq!(url, R_FORGE_PACKAGES_URL);
                 calls_for_mock.set(calls_for_mock.get() + 1);
                 Ok(Some(
-                    "Package: demo\nVersion: 1.0.0\n\nPackage: demo2\nVersion: 2.0.0\n\n"
-                        .into(),
+                    "Package: demo\nVersion: 1.0.0\n\nPackage: demo2\nVersion: 2.0.0\n\n".into(),
                 ))
             }));
         });
@@ -48,7 +47,10 @@ mod tests {
             version: String::new(),
             source_hint: Some("r-forge".into()),
         };
-        assert!(search_r_forge(&mut context, &first).await.unwrap().is_some());
+        assert!(search_r_forge(&mut context, &first)
+            .await
+            .unwrap()
+            .is_some());
 
         let mut logs2 = Vec::new();
         let mut context2 = SearchContext {
@@ -70,7 +72,10 @@ mod tests {
             version: String::new(),
             source_hint: Some("r-forge".into()),
         };
-        assert!(search_r_forge(&mut context2, &second).await.unwrap().is_some());
+        assert!(search_r_forge(&mut context2, &second)
+            .await
+            .unwrap()
+            .is_some());
 
         MOCK_GET_TEXT.with(|mock| *mock.borrow_mut() = None);
         assert_eq!(calls.get(), 1, "同一轮次内 R-Forge 索引只应下载一次");

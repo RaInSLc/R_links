@@ -332,7 +332,14 @@ pub async fn search_packages(
         log(app, run_id, &mut logs, "开始解析 R 包依赖关系图...");
         match await_or_stop(
             crate::dependency::resolve_dependencies(
-                app, &client, &results, settings, cancelled, &budget, deadline, &round_text,
+                app,
+                &client,
+                &results,
+                settings,
+                cancelled,
+                &budget,
+                deadline,
+                &round_text,
             ),
             cancelled,
             &budget,
@@ -362,7 +369,12 @@ pub async fn search_packages(
         None
     };
 
-    log(app, run_id, &mut logs, &round_text.diagnostic_summary(MAX_SEARCH_HTTP_REQUESTS - budget.remaining()));
+    log(
+        app,
+        run_id,
+        &mut logs,
+        &round_text.diagnostic_summary(MAX_SEARCH_HTTP_REQUESTS - budget.remaining()),
+    );
     let stage_timings = vec![
         crate::models::SearchStageTiming {
             stage: "缓存与输入".to_string(),
@@ -483,12 +495,17 @@ mod cache_lookup_tests {
         };
         let candidate = index
             .get(&package.name.to_ascii_lowercase())
-            .and_then(|entries| entries.iter().copied().find(|entry| {
-                entry.source == "cran"
-                    && entry.package_name.eq_ignore_ascii_case(&package.name)
-                    && entry.is_trusted()
-                    && (package.version.is_empty() || entry.version == package.version)
-            }));
-        assert_eq!(candidate.map(|entry| entry.real_name.as_str()), Some("Dplyr"));
+            .and_then(|entries| {
+                entries.iter().copied().find(|entry| {
+                    entry.source == "cran"
+                        && entry.package_name.eq_ignore_ascii_case(&package.name)
+                        && entry.is_trusted()
+                        && (package.version.is_empty() || entry.version == package.version)
+                })
+            });
+        assert_eq!(
+            candidate.map(|entry| entry.real_name.as_str()),
+            Some("Dplyr")
+        );
     }
 }

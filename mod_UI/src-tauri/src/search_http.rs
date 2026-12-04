@@ -60,10 +60,7 @@ pub(crate) async fn get_text(
     }
 }
 
-async fn fetch_text(
-    context: &mut SearchContext<'_>,
-    url: &str,
-) -> Result<Option<String>, String> {
+async fn fetch_text(context: &mut SearchContext<'_>, url: &str) -> Result<Option<String>, String> {
     #[cfg(test)]
     {
         let mock_result = MOCK_GET_TEXT.with(|mock| mock.borrow_mut().as_mut().map(|f| f(url)));
@@ -135,10 +132,7 @@ pub(crate) async fn get_json(
     fetch_json(context, url).await
 }
 
-async fn fetch_json(
-    context: &mut SearchContext<'_>,
-    url: &str,
-) -> Result<Option<Value>, String> {
+async fn fetch_json(context: &mut SearchContext<'_>, url: &str) -> Result<Option<Value>, String> {
     #[cfg(test)]
     {
         let mock_result = MOCK_GET_JSON.with(|mock| mock.borrow_mut().as_mut().map(|f| f(url)));

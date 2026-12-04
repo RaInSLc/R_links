@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## [2026-12-04 15:30:49 +08:00] - 固定 CI 到 Rust 1.96.0 并修复 rustfmt 阻塞
+
+- CI/Release：`.github/workflows/ci.yml` 与 `release.yml` 的 `dtolnay/rust-toolchain@stable` 固定为 `@1.96.0`，与本地工具链一致，消除 1.96→1.100 的 rustfmt 行为漂移。
+- 格式化：按 rustfmt 1.96.0 重新格式化 17 个已提交 Rust 文件（`ai_client`、`settings_model`、`search_sanitize`、`search_orchestration` 等），仅调整排版、不变更语义。
+- 注意：其中 8 个文件存在本轮之前遗留的未提交改动（WIP），本轮只把「HEAD 版本的格式化结果」写入提交，工作区里这些文件的未提交内容保持不变，未被纳入提交。
+- 说明：tag `v0.2.47` 移动到本提交并重新推送，以让 CI / Release 在格式化后的代码上重跑。
+
 ## [2026-12-03 21:27:39 +08:00] - 采用非商业许可（PolyForm Noncommercial 1.0.0）
 
 - 许可：新增根目录 `LICENSE`，采用 **PolyForm Noncommercial License 1.0.0**，允许个人学习、研究、测试与非商业组织在非商业目的下使用/修改/分发，禁止任何商业用途；含 `Required Notice: Copyright (c) 2026 RaInSLc`。

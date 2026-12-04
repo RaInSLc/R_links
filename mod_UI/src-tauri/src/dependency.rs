@@ -366,9 +366,9 @@ pub(crate) async fn resolve_dependencies_inner(
                                 });
 
                                 enqueue_dependency(
-                                        &mut queue,
-                                        &mut visited,
-                                        &mut pending_roots,
+                                    &mut queue,
+                                    &mut visited,
+                                    &mut pending_roots,
                                     &mut nodes_map,
                                     DependencyRequest {
                                         package: light,

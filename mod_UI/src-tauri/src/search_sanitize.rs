@@ -48,10 +48,7 @@ pub(crate) fn clean_result_repository(source: &str, value: &str) -> Option<Strin
 }
 
 /// 脚本生成路径入口（供 `result_validation` 调用，替代其本地重复实现）。
-pub(crate) fn clean_result_repository_for_generation(
-    source: &str,
-    value: &str,
-) -> Option<String> {
+pub(crate) fn clean_result_repository_for_generation(source: &str, value: &str) -> Option<String> {
     clean_result_repository_with(source, value, RepositoryCleanMode::Generate)
 }
 

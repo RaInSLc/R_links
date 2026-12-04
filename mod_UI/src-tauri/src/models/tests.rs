@@ -337,8 +337,12 @@ fn normalizes_pip_index_and_conda_channels() {
         "https://pypi.org"
     );
     assert_eq!(
-        normalize_conda_channels(&[" conda-forge ".into(), "bioconda".into(), "conda-forge".into()])
-            .unwrap(),
+        normalize_conda_channels(&[
+            " conda-forge ".into(),
+            "bioconda".into(),
+            "conda-forge".into()
+        ])
+        .unwrap(),
         vec!["conda-forge", "bioconda"]
     );
 }
