@@ -121,20 +121,32 @@ pub(crate) async fn search_r_forge(
     context: &mut SearchContext<'_>,
     package: &PackageInput,
 ) -> Result<Option<SearchResult>, String> {
+    if context.should_stop() {
+        return Ok(None);
+    }
     // R-Forge 的 PACKAGES 索引与包名、版本、鉴权均无关；同一检索轮次内
     // 多个包回退到 R-Forge 时只应成功下载一次。失败不写入缓存，
     // 由调用方按既有自动重试逻辑再次尝试。
     let index_cell = context.round_text.r_forge_index.clone();
-    let index = match index_cell
-        .get_or_try_init(|| async {
-            match get_text(context, R_FORGE_PACKAGES_URL).await {
-                Ok(Some(text)) => Ok(text),
-                // 索引不存在或轮次已停止时返回空内容，保持“未找到”而不是错误的既有语义。
+    let cancelled = context.cancelled;
+    let budget = context.budget;
+    let deadline = context.deadline;
+    let index = match await_or_stop(
+        index_cell.get_or_try_init(|| async {
+            // 外层已单飞，不再写入通用文本表，避免同一索引保留两份。
+            match super::search_http::fetch_text(context, R_FORGE_PACKAGES_URL).await {
+                Ok(Some(text)) => Ok(text.into_boxed_str().into_string()),
+                // 停止状态不写入空索引；真实未找到仍复用空内容。
+                Ok(None) if context.should_stop() => Err(SEARCH_STOPPED_ERROR.to_string()),
                 Ok(None) => Ok(String::new()),
                 Err(error) => Err(error),
             }
-        })
-        .await
+        }),
+        cancelled,
+        budget,
+        deadline,
+    )
+    .await?
     {
         Ok(index) => index,
         Err(error) => {

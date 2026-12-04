@@ -1,4 +1,5 @@
 import { Metric } from "./components";
+import { FailureDetails } from "./FailureDetails";
 import type { SearchResult, SmartSuggestion } from "./utils";
 import { isCacheHitResult, isErrorResult, isPlainMissingResult, uniquePackages } from "./reportUtils";
 
@@ -45,6 +46,6 @@ export function ReportOverview({
     </details>}
     {results.length > 0 && <div className="task-summary" aria-label="任务摘要"><div className="task-summary-main"><span className="task-summary-eyebrow">任务摘要</span><strong>{summary.uniqueResultPackages}/{packageCount || summary.uniqueResultPackages} 个包已返回结果 · 验证率 {summary.verifiedRate}%</strong><small>{summary.nextAction}</small></div><div className="task-summary-grid"><span>缓存命中 <strong>{summary.cacheHits}</strong></span><span>失败合计 <strong>{summary.failureTotal}</strong></span><span>超时 <strong>{failureGroups.timeout.length}</strong></span><span>限流 <strong>{failureGroups.rateLimited.length}</strong></span><span>耗时 <strong>{searchDuration != null ? `${(searchDuration / 1000).toFixed(1)}s` : searching ? "进行中" : "-"}</strong></span></div></div>}
     {smartSuggestions.length > 0 && <div className="smart-suggestion-list report-suggestions" aria-label="检索智能建议">{smartSuggestions.map((suggestion) => <div className="smart-suggestion" key={suggestion.id}><div><strong>{suggestion.title}</strong><span>{suggestion.detail}</span></div>{suggestion.actionLabel && <button type="button" className="text-button" onClick={() => onApplySmartSuggestion(suggestion)}>{suggestion.actionLabel}</button>}</div>)}</div>}
-    {Object.values(failureGroups).some((items) => items.length > 0) && <div className="failure-breakdown" aria-label="失败分类摘要"><span className="failure-breakdown-title">失败分类</span>{([{ key: "missing", label: "未找到" }, { key: "timeout", label: "超时" }, { key: "rateLimited", label: "限流" }, { key: "error", label: "错误" }] as const).filter((item) => failureGroups[item.key].length).map((item) => <button key={item.key} type="button" className="failure-chip" disabled={searching} onClick={() => retryFailureGroup(item.label, failureGroups[item.key])}> {item.label} <strong>{failureGroups[item.key].length}</strong><small>{searching ? "检索中" : "重试"}</small></button>)}</div>}
+    <FailureDetails results={results} searching={searching} onRetry={retryFailureGroup} />
   </>;
 }

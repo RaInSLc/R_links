@@ -130,10 +130,13 @@ pub(crate) async fn search_github(
         context.cancelled,
         context.budget,
         context.deadline,
+        Some(&context.failure_kind),
     )
     .await?;
-    let body = serde_json::from_str::<GithubSearchResponse>(&text)
-        .map_err(|e| format!("GitHub 响应解析失败: {e}"))?;
+    let body = serde_json::from_str::<GithubSearchResponse>(&text).map_err(|e| {
+        context.record_failure(FailureKind::Parse);
+        format!("GitHub 响应解析失败: {e}")
+    })?;
 
     // P1-1：按全局预算余量决定本包探测分支集合；余量不足时降级为仅 HEAD，
     // 并以阶段上限约束 DESCRIPTION 探测请求总量，避免单包耗尽全局预算。
@@ -240,7 +243,7 @@ pub(crate) async fn github_description_branches(
 ) -> Result<Option<GithubDescription>, String> {
     let mut last_error = None;
     for branch in branches {
-        if context.is_stopped() {
+        if context.should_stop() || *requests_used >= GITHUB_DESCRIPTION_STAGE_LIMIT {
             return Ok(None);
         }
         let url = {
@@ -254,48 +257,13 @@ pub(crate) async fn github_description_branches(
                 format!("https://raw.githubusercontent.com/{repository}/{branch}/DESCRIPTION")
             }
         };
-        let request = match authorized_get(context.client, &url, context.settings) {
-            Ok(request) => request,
-            Err(error) => {
-                context.log(&error);
-                return Err(error);
-            }
-        };
-        if !context.acquire_request_budget() {
-            return Ok(None);
-        }
-        *requests_used += 1;
-        match send_request(context, request).await {
-            Ok(response) => {
-                if response.status() == StatusCode::NOT_FOUND {
-                    continue;
-                }
-                if !response.status().is_success() {
-                    let err = format!("HTTP 错误: {}", response.status());
-                    context.log(&err);
-                    last_error = Some(err);
-                    continue;
-                }
-                let description_text = match read_limited_text(
-                    response,
-                    MAX_DESCRIPTION_BYTES,
-                    context.cancelled,
-                    context.budget,
-                    context.deadline,
-                )
-                .await
-                {
-                    Ok(text) => text,
-                    Err(e) => {
-                        context.log(&e);
-                        last_error = Some(e);
-                        continue;
-                    }
-                };
+        match get_text_counted(context, &url, MAX_DESCRIPTION_BYTES, requests_used).await {
+            Ok(Some(description_text)) => {
                 if let Some(description) = extract_description_metadata(&description_text) {
                     return Ok(Some(description));
                 }
             }
+            Ok(None) => continue,
             Err(error) => {
                 if !context.is_stopped() {
                     context.log(&format!("GitHub DESCRIPTION 请求失败: {error}"));

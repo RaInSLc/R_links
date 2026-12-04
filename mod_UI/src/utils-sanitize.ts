@@ -76,7 +76,7 @@ export function safeSource(value: unknown) {
   return Object.prototype.hasOwnProperty.call(sourceNames, source) ? source : "none";
 }
 
-const STATUS_VALUES = ["found", "notFound", "timeout", "rateLimited", "error", "generated"];
+const STATUS_VALUES = ["found", "notFound", "timeout", "rateLimited", "error", "generated", "cancelled", "sizeLimit", "parseError"];
 const STAGE_VALUES = ["queued", "cacheHit", "searching", "retrying", "final"];
 
 export function safeStatus(value: unknown) {
@@ -222,6 +222,8 @@ function sanitizeDependencyGraph(value: unknown) {
         directDependencyCount: Number(n.directDependencyCount),
         heavyDependencyCount: Number(n.heavyDependencyCount),
         status: String(n.status),
+        reason: safeText(n.reason ?? "", MAX_STATUS_CHARS),
+        repository: safeText(n.repository ?? "", MAX_STATUS_CHARS),
       };
     }),
     edges: asArray(g.edges).map((edge) => {

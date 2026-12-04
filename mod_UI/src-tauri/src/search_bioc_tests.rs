@@ -14,6 +14,7 @@ mod tests {
         let client = build_client(&settings).unwrap();
         let round_text = RoundTextCache::new();
         let mut context = SearchContext {
+            failure_kind: Default::default(),
             log_emitter: None,
             client: &client,
             settings: &settings,
@@ -57,6 +58,7 @@ mod tests {
 
         let round_text = RoundTextCache::new();
         let mut context = SearchContext {
+            failure_kind: Default::default(),
             log_emitter: None,
             client: &client,
             settings: &settings,
@@ -115,6 +117,7 @@ mod tests {
 
         let round_text = RoundTextCache::new();
         let mut context = SearchContext {
+            failure_kind: Default::default(),
             log_emitter: None,
             client: &client,
             settings: &settings,

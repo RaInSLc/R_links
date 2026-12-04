@@ -397,18 +397,16 @@ fn rejects_history_save_fields_with_control_characters() {
 #[test]
 fn rejects_history_save_payload_total_bytes() {
     let history = (0..MAX_HISTORY_SAVE_RECORDS)
-            .map(|index| HistoryRecord {
-                id: format!("history-{index}"),
-                command: format!(
-                    "install.packages(\"demo{index}\", repos = \"https://cloud.r-project.org/\", dependencies = TRUE)"
-                ),
-                package_name: "p".repeat(MAX_FIELD_CHARS),
-                version: "1.0.0".to_string(),
-                tool_name: "t".repeat(MAX_FIELD_CHARS),
-                created_at: "1".to_string(),
-                ..HistoryRecord::default()
-            })
-            .collect::<Vec<_>>();
+        .map(|index| HistoryRecord {
+            id: format!("history-{index}"),
+            command: format!("install.packages(\"demo{index}\", repos = \"https://cloud.r-project.org/\", dependencies = TRUE)"),
+            package_name: "p".repeat(MAX_FIELD_CHARS),
+            version: "1.0.0".to_string(),
+            tool_name: "t".repeat(MAX_FIELD_CHARS),
+            created_at: "1".to_string(),
+            ..HistoryRecord::default()
+        })
+        .collect::<Vec<_>>();
 
     let error =
         validate_history_save_payload(&history).expect_err("总大小过大的历史保存 payload 应被拒绝");

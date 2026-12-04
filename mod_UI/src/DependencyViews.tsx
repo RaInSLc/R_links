@@ -9,7 +9,12 @@ import {
   type ReverseDependenciesInfo,
 } from "./utils";
 
-export function DependencyGraphView({ graph }: { graph: DependencyGraph }) {
+import { DependencyRetry } from "./DependencyRetry";
+
+export function DependencyGraphView({ graph, searching = false, onChange }: {
+  graph: DependencyGraph; searching?: boolean; onChange: (graph: DependencyGraph) => void;
+}) {
+  const [retryStatus, setRetryStatus] = useState("");
   const [hoveredNode, setHoveredNode] = useState<string | null>(null);
   const [selectedNode, setSelectedNode] = useState<DependencyNode | null>(null);
   const [filterStrength, setFilterStrength] = useState<"all" | "heavy">("all");
@@ -100,6 +105,9 @@ export function DependencyGraphView({ graph }: { graph: DependencyGraph }) {
 
   return (
     <div className="dep-graph-container">
+      <DependencyRetry graph={graph} disabled={searching} onChange={onChange}
+        onStatus={(message) => setRetryStatus(message)} />
+      {retryStatus && <p role="status">{retryStatus}</p>}
       <div className="dep-graph-toolbar" style={{ display: "flex", alignItems: "center", marginBottom: "12px" }}>
         <span className="toolbar-title" style={{ fontSize: "13px", fontWeight: "500", marginRight: "12px" }}>图谱过滤：</span>
         <button className={`button small ${filterStrength === "all" ? "primary" : "ghost"}`} onClick={() => setFilterStrength("all")} style={{ padding: "4px 10px", fontSize: "12px", height: "auto" }}>
@@ -155,6 +163,7 @@ export function DependencyGraphView({ graph }: { graph: DependencyGraph }) {
               <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
                 <div><strong>来源：</strong><span className={`source-tag ${selectedNode.source}`}>{sourceNames[selectedNode.source] ?? selectedNode.source}</span></div>
                 <div><strong>版本：</strong><code>{selectedNode.version}</code></div>
+                {selectedNode.reason && <div role="status"><strong>解析说明：</strong>{selectedNode.reason}</div>}
                 <div><strong>引入深度：</strong><code>{selectedNode.depth}</code></div>
                 <div><strong>根包路径：</strong><div style={{ display: "flex", flexWrap: "wrap", gap: "4px", marginTop: "4px" }}>{selectedNode.rootPackages.map((root) => <span key={root} style={{ padding: "2px 6px", borderRadius: "3px", backgroundColor: "#f0f0f0", fontSize: "11px" }}>{root}</span>)}</div></div>
                 <div><strong>子依赖数：</strong><code>{selectedNode.directDependencyCount}</code></div>

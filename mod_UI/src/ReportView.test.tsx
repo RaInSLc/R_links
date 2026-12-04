@@ -78,15 +78,16 @@ describe("ReportView", () => {
       message: "",
     }));
     render(<ReportView results={results} logs={[]} dependencyGraph={null} packageCount={101} uniqueFoundCount={0} smartSuggestions={[]} searching={false} searchDuration={1} onClearLogs={vi.fn()} onStatusChange={vi.fn()} onApplySmartSuggestion={vi.fn()} onRetryMissing={vi.fn()} />);
-    fireEvent.click(screen.getByRole("checkbox", { name: "选择 pkg000" }));
-    expect((screen.getByRole("checkbox", { name: "全选当前页" }) as HTMLInputElement).indeterminate).toBe(true);
+    // 使用控件标签定位，避免在百行表格内反复计算所有候选的可访问名称。
+    fireEvent.click(screen.getByLabelText("选择 pkg000"));
+    expect((screen.getByLabelText("全选当前页") as HTMLInputElement).indeterminate).toBe(true);
 
-    fireEvent.click(screen.getByRole("button", { name: "下一页" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "全选当前页" }));
-    expect(screen.getByRole("button", { name: "复制选中(2)" })).toBeInTheDocument();
+    fireEvent.click(screen.getByText("下一页", { selector: "button" }));
+    fireEvent.click(screen.getByLabelText("全选当前页"));
+    expect(screen.getByText("复制选中(2)", { selector: "button" })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "上一页" }));
-    expect(screen.getByRole("checkbox", { name: "选择 pkg000" })).toBeChecked();
+    fireEvent.click(screen.getByText("上一页", { selector: "button" }));
+    expect(screen.getByLabelText("选择 pkg000")).toBeChecked();
   });
   const mockResults: SearchResult[] = [
     {
@@ -214,10 +215,8 @@ describe("ReportView", () => {
       />
     );
 
-    // Click "未找到" to filter, it might be a button metric
-    const metricBtns = screen.getAllByRole("button");
-    const missingBtn = metricBtns.find(btn => btn.textContent?.includes("未找到"));
-    if (missingBtn) fireEvent.click(missingBtn);
+    // 精确选择统计指标，避免命中失败回填按钮。
+    fireEvent.click(screen.getByText("未找到", { selector: ".metric span" }).closest("button")!);
     expect(screen.queryByText("dplyr")).not.toBeInTheDocument();
     expect(screen.getAllByText("nonexist").length).toBeGreaterThan(0);
   });

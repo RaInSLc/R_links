@@ -166,9 +166,7 @@ mod tests {
 
     #[test]
     fn 只排除命名参数并保留多个位置参数() {
-        assert_eq!(normalize_managed_package_line(
-            "install.packages(c(\"dplyr\", \"tidyr\"), repos = \"https://cloud.r-project.org\")"
-        ).as_deref(), Some("dplyr\ntidyr"));
+        assert_eq!(normalize_managed_package_line("install.packages(c(\"dplyr\", \"tidyr\"), repos = \"https://cloud.r-project.org\")").as_deref(), Some("dplyr\ntidyr"));
         assert_eq!(
             normalize_managed_package_line("pacman::p_load(dplyr, ggplot2)").as_deref(),
             Some("dplyr\nggplot2")

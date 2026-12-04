@@ -48,7 +48,7 @@ mod tests {
             extract_description_metadata("Package: demo\nVersion: 0.4.1\n"),
             Some(GithubDescription {
                 package_name: "demo".to_string(),
-                version: "0.4.1".to_string(),
+                version: "0.4.1".to_string()
             })
         );
     }
@@ -85,10 +85,7 @@ mod tests {
             "https://api.github.com/search/repositories?q=demo",
             &settings
         ));
-        assert!(!should_attach_github_token(
-            "https://api.github.com/search/repositories?q=owner%2Frepo+language%3AR&sort=stars&per_page=10",
-            &settings
-        ));
+        assert!(!should_attach_github_token("https://api.github.com/search/repositories?q=owner%2Frepo+language%3AR&sort=stars&per_page=10", &settings));
         assert!(!should_attach_github_token(
             "https://api.github.com/search/repositories?q=demo+language%3AR&sort=stars&per_page=10",
             &Settings::default()
@@ -353,7 +350,7 @@ mod tests {
     fn github_stage_limit_keeps_headroom_for_other_packages() {
         // 阶段上限必须显著小于全局预算，保证多包搜索时后续包仍有请求余量；
         // 且不得小于完整分支列表长度（否则首个仓库都无法完成探测）。
-        assert!(GITHUB_DESCRIPTION_STAGE_LIMIT < MAX_SEARCH_HTTP_REQUESTS / 4);
+        const { assert!(GITHUB_DESCRIPTION_STAGE_LIMIT < MAX_SEARCH_HTTP_REQUESTS / 4) };
         assert!(GITHUB_DESCRIPTION_STAGE_LIMIT >= GITHUB_FULL_PROBE_BRANCHES.len());
     }
 

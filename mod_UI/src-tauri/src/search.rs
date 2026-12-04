@@ -28,14 +28,29 @@ mod search_binary;
 mod search_bioc;
 #[path = "search_cache.rs"]
 mod search_cache;
+#[path = "search_cache_metrics.rs"]
+mod search_cache_metrics;
 #[path = "search_context.rs"]
 mod search_context;
+#[path = "search_json_budget.rs"]
+mod search_json_budget;
+#[path = "search_response_guard.rs"]
+mod search_response_guard;
+#[path = "search_text_budget.rs"]
+mod search_text_budget;
+pub(crate) use search_response_guard::{send_request, LimitedResponse};
+#[cfg(test)]
+pub(crate) use search_text_budget::TextBudget;
+pub(crate) use search_text_budget::{initialize_value, InitError};
 #[path = "search_cran.rs"]
 mod search_cran;
+#[path = "search_failure.rs"]
+mod search_failure;
 #[path = "search_github.rs"]
 mod search_github;
 #[path = "search_http.rs"]
 mod search_http;
+pub(crate) use search_failure::FailureKind;
 #[path = "search_orchestration.rs"]
 mod search_orchestration;
 #[path = "search_result.rs"]

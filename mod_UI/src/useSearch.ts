@@ -13,6 +13,8 @@ import type { InputRules, Settings, SearchLogBatchEvent, SearchProgressEvent } f
 type SetStatus = (s: string) => void;
 
 function mergeSearchResults(current: SearchResult[], incoming: SearchResult[]) {
+  const recovered = new Set(incoming.filter(item => item.found).map(item => item.package.toLowerCase()));
+  current = current.filter(item => item.found || !recovered.has(item.package.toLowerCase()));
   const indexes = new Map(current.map((item, index) => [resultIdentityKey(item), index]));
   const next = [...current];
   for (const item of incoming) {
@@ -124,7 +126,9 @@ export function useSearch(setStatus: SetStatus) {
     inputTooLarge: boolean,
     onViewReport: () => void,
     onSetMethodAuto: () => void,
+    preserveResults = false,
   ) {
+    const retainedLogCount = preserveResults ? logs.length : 0;
     if (!input.trim() || searchingRef.current || inputTooLarge) {
       if (inputTooLarge) {
         setStatus(`输入超出限制或包含非法字符`);
@@ -150,9 +154,11 @@ export function useSearch(setStatus: SetStatus) {
     setSearchDuration(null);
     setStageTimings([]);
     searchStartTime.current = Date.now();
-    setResults([]);
-    setLogs([]);
-    setDependencyGraph(null);
+    if (!preserveResults) {
+      setResults([]);
+      setLogs([]);
+      setDependencyGraph(null);
+    }
     setStatus("正在检索包来源");
     onViewReport();
     try {
@@ -162,8 +168,10 @@ export function useSearch(setStatus: SetStatus) {
       flushEventsRef.current();
       hasSearchEvidenceRef.current = clean.results.length > 0 || clean.logs.length > 0;
       setResults((current) => mergeSearchResults(current, clean.results));
-      setLogs((current) => mergeSearchLogs(current, clean.logs));
-      setDependencyGraph(clean.dependencyGraph || null);
+      setLogs((current) => preserveResults
+        ? [...current.slice(0, retainedLogCount), ...mergeSearchLogs(current.slice(retainedLogCount), clean.logs)].slice(-MAX_SEARCH_LOGS)
+        : mergeSearchLogs(current, clean.logs));
+      if (!preserveResults) setDependencyGraph(clean.dependencyGraph || null);
       setStageTimings(clean.stageTimings || []);
       setStatus(clean.stopped ? "检索任务已停止" : "检索完成，脚本已自动刷新");
       if (!clean.stopped) {
@@ -231,7 +239,9 @@ export function useSearch(setStatus: SetStatus) {
     settings: Settings,
     inputTooLarge: boolean,
     onViewReport: () => void,
+    preserveResults = false,
   ) {
+    const retainedLogCount = preserveResults ? logs.length : 0;
     if (!input.trim() || searchingRef.current || inputTooLarge) return;
     const runId = nextSearchRunId();
     searchingRef.current = true;
@@ -250,9 +260,11 @@ export function useSearch(setStatus: SetStatus) {
     updatePaused(false);
     setSearchDuration(null);
     setStageTimings([]);
-    setResults([]);
-    setLogs([]);
-    setDependencyGraph(null);
+    if (!preserveResults) {
+      setResults([]);
+      setLogs([]);
+      setDependencyGraph(null);
+    }
     setStatus(ecosystem === "pip" ? "正在检索 Python 包" : "正在检索 Conda 包");
     onViewReport();
     searchStartTime.current = Date.now();
@@ -260,10 +272,13 @@ export function useSearch(setStatus: SetStatus) {
       const response = await invoke<SearchResponse>("search_multi_ecosystem", { runId, input, ecosystem, settings });
       const clean = sanitizeSearchResponse(response);
       if (clean.runId !== activeSearchRunId.current) return;
-      setResults(clean.results);
+      flushEventsRef.current();
+      setResults((current) => preserveResults ? mergeSearchResults(current, clean.results) : clean.results);
       hasSearchEvidenceRef.current = clean.results.length > 0 || clean.logs.length > 0;
-      setLogs(clean.logs);
-      setDependencyGraph(null);
+      setLogs((current) => preserveResults
+        ? [...current.slice(0, retainedLogCount), ...mergeSearchLogs(current.slice(retainedLogCount), clean.logs)].slice(-MAX_SEARCH_LOGS)
+        : clean.logs);
+      if (!preserveResults) setDependencyGraph(null);
       setStatus(clean.stopped ? "检索任务已停止" : (ecosystem === "pip" ? "Python 包检索完成" : "Conda 包检索完成"));
     } catch (error) {
       if (runId === activeSearchRunId.current) {

@@ -122,6 +122,28 @@ describe('useSettings', () => {
     expect(result.current.settings.maxDependencyNodes).toBe(100);
   });
 
+  it('清除 AI 密钥只清除密钥，保留尚未保存的界面设置', async () => {
+    const saved = { ...defaultSettings, githubTokenConfigured: true, aiKeyConfigured: true };
+    vi.mocked(tauriCore.invoke).mockImplementation(async (cmd) => {
+      if (cmd === 'clear_ai_api_key') return { ...saved, aiKeyConfigured: false };
+      return saved;
+    });
+    const status = vi.fn();
+    const { result } = renderHook(() => useSettings(status));
+    await act(async () => {});
+    act(() => result.current.updateSettingsFromUser(current => ({
+      ...current, aiModel: 'unsaved-model', rLibPath: 'D:/unsaved-library',
+      searchConcurrency: 9, githubToken: 'pending-token', aiApiKey: 'pending-key',
+    })));
+    await act(async () => { await result.current.clearSavedAiKey(); });
+    expect(result.current.settings).toMatchObject({
+      aiModel: 'unsaved-model', rLibPath: 'D:/unsaved-library',
+      searchConcurrency: 9, githubToken: 'pending-token', aiApiKey: '',
+    });
+    expect(result.current.aiKeyConfigured).toBe(false);
+    expect(status).toHaveBeenLastCalledWith('已清除保存的 AI 密钥');
+  });
+
   it('清除 Token 期间排队的保存会使用最新设置执行', async () => {
     let finishClear!: (value: unknown) => void;
     vi.mocked(tauriCore.invoke).mockImplementation(async (cmd, args) => {

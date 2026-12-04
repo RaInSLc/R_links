@@ -1,7 +1,7 @@
 use crate::models::{SearchResult, Settings, MAX_PACKAGE_LINES};
 use crate::search_sanitize::sanitize_log_message;
 use regex::Regex;
-use reqwest::{Client, RequestBuilder};
+use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -179,24 +179,46 @@ impl RequestBudget {
 /// 仅用于与包名、版本和鉴权无关的静态索引（当前为 R-Forge `PACKAGES`），
 /// 避免同一轮次内多个包重复下载同一份大索引。
 pub(crate) struct RoundTextCache {
+    pub(crate) text_budget: super::search_text_budget::TextBudget,
+    pub(crate) dependency_budget: super::search_text_budget::TextBudget,
+    pub(crate) json_budget: super::search_text_budget::TextBudget,
+    pub(crate) cache_hits: AtomicUsize,
+    pub(crate) cache_waits: AtomicUsize,
+    pub(crate) cache_bypasses: AtomicUsize,
+    pub(crate) entry_bypasses: AtomicUsize,
     pub(crate) r_forge_index: Arc<tokio::sync::OnceCell<String>>,
     shared: Mutex<HashMap<String, Arc<tokio::sync::OnceCell<Option<String>>>>>,
-    dependency: Mutex<HashMap<String, Arc<tokio::sync::OnceCell<Option<String>>>>>,
+    dependency: DependencyTextCache,
     json: Mutex<HashMap<String, Arc<tokio::sync::OnceCell<Option<Value>>>>>,
 }
 
 /// 通用文本请求的轮次级条目上限。
-/// 单条文本已受 `MAX_TEXT_RESPONSE_BYTES` 限制，32 条意味着最坏约 16 MB
-/// 的瞬态占用；实际包页面通常远小于上限。
+/// 另有 8 MiB 的普通文本保留容量预算；条目限制也约束空结果和失败单元。
+/// 请求及返回值副本的瞬态占用不属于该保留预算。
 pub(crate) const MAX_SHARED_TEXT_ENTRIES: usize = 32;
 /// 依赖元数据的轮次级条目上限。Bioc 依赖会按分类重复请求同一批
 /// `PACKAGES` 索引，单条上限为 `MAX_DEPENDENCY_METADATA_BYTES`；
 /// 8 条覆盖 release 与指定版本的主要分类组合。
 pub(crate) const MAX_DEPENDENCY_TEXT_ENTRIES: usize = 8;
 
+type DependencyTextCache = Mutex<HashMap<String, Arc<tokio::sync::OnceCell<Option<Arc<String>>>>>>;
+
 impl RoundTextCache {
     pub(crate) fn new() -> Self {
         Self {
+            text_budget: super::search_text_budget::TextBudget::new(
+                super::search_text_budget::MAX_SHARED_TEXT_BYTES,
+            ),
+            dependency_budget: super::search_text_budget::TextBudget::new(
+                super::search_text_budget::MAX_DEPENDENCY_TEXT_BYTES,
+            ),
+            json_budget: super::search_text_budget::TextBudget::new(
+                super::search_json_budget::JSON_CACHE_BYTES,
+            ),
+            cache_hits: AtomicUsize::new(0),
+            cache_waits: AtomicUsize::new(0),
+            cache_bypasses: AtomicUsize::new(0),
+            entry_bypasses: AtomicUsize::new(0),
             r_forge_index: Arc::new(tokio::sync::OnceCell::new()),
             shared: Mutex::new(HashMap::new()),
             dependency: Mutex::new(HashMap::new()),
@@ -206,11 +228,28 @@ impl RoundTextCache {
 
     /// 返回 URL 对应的共享单元；达到条目上限后返回 `None`，调用方改为普通请求。
     /// 仅 `get_text` 使用：该入口从不附加 GitHub Token，因此不存在鉴权串用。
+    #[cfg(test)]
     pub(crate) fn shared_cell(
         &self,
         url: &str,
     ) -> Option<Arc<tokio::sync::OnceCell<Option<String>>>> {
-        shared_cell_from(&self.shared, url, MAX_SHARED_TEXT_ENTRIES)
+        self.text_cell(url, MAX_TEXT_RESPONSE_BYTES)
+    }
+
+    pub(crate) fn text_cell(
+        &self,
+        url: &str,
+        response_limit: usize,
+    ) -> Option<Arc<tokio::sync::OnceCell<Option<String>>>> {
+        let cell = shared_cell_from(
+            &self.shared,
+            &format!("{response_limit}:{url}"),
+            MAX_SHARED_TEXT_ENTRIES,
+        );
+        if cell.is_none() {
+            self.entry_bypasses.fetch_add(1, Ordering::SeqCst);
+        }
+        cell
     }
 
     /// 返回依赖元数据 URL 对应的共享单元；达到条目上限后返回 `None`。
@@ -218,13 +257,21 @@ impl RoundTextCache {
     pub(crate) fn dependency_cell(
         &self,
         url: &str,
-    ) -> Option<Arc<tokio::sync::OnceCell<Option<String>>>> {
-        shared_cell_from(&self.dependency, url, MAX_DEPENDENCY_TEXT_ENTRIES)
+    ) -> Option<Arc<tokio::sync::OnceCell<Option<Arc<String>>>>> {
+        let cell = shared_cell_from(&self.dependency, url, MAX_DEPENDENCY_TEXT_ENTRIES);
+        if cell.is_none() {
+            self.entry_bypasses.fetch_add(1, Ordering::SeqCst);
+        }
+        cell
     }
 
     /// 返回无鉴权 JSON 请求的轮次级共享单元；GitHub API 请求不使用此缓存。
     pub(crate) fn json_cell(&self, url: &str) -> Option<Arc<tokio::sync::OnceCell<Option<Value>>>> {
-        shared_cell_from(&self.json, url, MAX_SHARED_TEXT_ENTRIES)
+        let cell = shared_cell_from(&self.json, url, MAX_SHARED_TEXT_ENTRIES);
+        if cell.is_none() {
+            self.entry_bypasses.fetch_add(1, Ordering::SeqCst);
+        }
+        cell
     }
 }
 
@@ -238,7 +285,11 @@ fn shared_cell_from<T>(
         return Some(cell.clone());
     }
     if entries.len() >= limit {
-        return None;
+        // 仅回收无外部持有者的空单元，不能拆散在途初始化或等待者。
+        entries.retain(|_, cell| cell.get().is_some() || Arc::strong_count(cell) > 1);
+        if entries.len() >= limit {
+            return None;
+        }
     }
     let cell = Arc::new(tokio::sync::OnceCell::new());
     entries.insert(url.to_string(), cell.clone());
@@ -246,6 +297,7 @@ fn shared_cell_from<T>(
 }
 
 pub(crate) struct SearchContext<'a> {
+    pub(crate) failure_kind: std::sync::Mutex<Option<crate::search::FailureKind>>,
     pub(crate) log_emitter: Option<(&'a AppHandle, u64)>,
     pub(crate) client: &'a Client,
     pub(crate) settings: &'a Settings,
@@ -329,33 +381,6 @@ pub(crate) async fn await_or_stop<T>(
     }
 }
 
-pub(crate) async fn send_request(
-    context: &SearchContext<'_>,
-    request: RequestBuilder,
-) -> Result<reqwest::Response, String> {
-    let host = request
-        .try_clone()
-        .and_then(|clone| clone.build().ok())
-        .and_then(|request| request.url().host_str().map(str::to_owned));
-    let _host_permit = match host {
-        Some(host) => Some(
-            context
-                .budget
-                .acquire_host(&host, context.cancelled, context.deadline)
-                .await?,
-        ),
-        None => None,
-    };
-    await_or_stop(
-        request.send(),
-        context.cancelled,
-        context.budget,
-        context.deadline,
-    )
-    .await?
-    .map_err(|error| error.to_string())
-}
-
 pub(crate) fn append_search_log(logs: &mut Vec<String>, message: &str) -> Option<String> {
     if logs.len() >= MAX_SEARCH_LOGS {
         return None;
@@ -382,107 +407,5 @@ pub(crate) fn log(app: &AppHandle, run_id: u64, logs: &mut Vec<String>, message:
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn saturated_host_waits_releases_and_does_not_block_other_hosts() {
-        let budget = RequestBudget::new(10);
-        let cancelled = AtomicBool::new(false);
-        let deadline = Instant::now() + Duration::from_secs(2);
-        let mut permits = Vec::new();
-        for _ in 0..MAX_HOST_IN_FLIGHT_REQUESTS {
-            permits.push(
-                budget
-                    .acquire_host("api.github.com", &cancelled, deadline)
-                    .await
-                    .unwrap(),
-            );
-        }
-        let waiting = budget.acquire_host("API.GITHUB.COM", &cancelled, deadline);
-        tokio::pin!(waiting);
-        assert!(
-            tokio::time::timeout(Duration::from_millis(20), &mut waiting)
-                .await
-                .is_err()
-        );
-        let other = budget
-            .acquire_host("cloud.r-project.org", &cancelled, deadline)
-            .await
-            .unwrap();
-        drop(permits.pop());
-        let released = tokio::time::timeout(Duration::from_millis(100), &mut waiting)
-            .await
-            .unwrap()
-            .unwrap();
-        drop((other, released));
-        assert_eq!(budget.remaining(), 10);
-    }
-
-    #[tokio::test]
-    async fn queued_host_requests_observe_cancellation_and_deadline() {
-        let budget = RequestBudget::new(10);
-        let cancelled = AtomicBool::new(false);
-        let deadline = Instant::now() + Duration::from_secs(2);
-        let mut permits = Vec::new();
-        for _ in 0..MAX_HOST_IN_FLIGHT_REQUESTS {
-            permits.push(
-                budget
-                    .acquire_host("api.github.com", &cancelled, deadline)
-                    .await
-                    .unwrap(),
-            );
-        }
-        let expired = budget
-            .acquire_host("api.github.com", &cancelled, Instant::now())
-            .await;
-        assert_eq!(expired.unwrap_err(), "检索任务超时");
-        let waiting = budget.acquire_host("api.github.com", &cancelled, deadline);
-        let cancel = async {
-            tokio::time::sleep(Duration::from_millis(10)).await;
-            cancelled.store(true, Ordering::SeqCst);
-        };
-        let (stopped, ()) = tokio::join!(waiting, cancel);
-        assert_eq!(stopped.unwrap_err(), SEARCH_STOPPED_ERROR);
-        cancelled.store(false, Ordering::SeqCst);
-        drop(permits);
-        assert!(budget
-            .acquire_host("api.github.com", &cancelled, deadline)
-            .await
-            .is_ok());
-    }
-
-    #[tokio::test]
-    async fn host_limiters_are_shared_case_insensitively() {
-        let budget = RequestBudget::new(10);
-        let cancelled = AtomicBool::new(false);
-        let deadline = Instant::now() + Duration::from_secs(1);
-        let first = budget
-            .acquire_host("API.GITHUB.COM", &cancelled, deadline)
-            .await
-            .unwrap();
-        let second = budget
-            .acquire_host("api.github.com", &cancelled, deadline)
-            .await
-            .unwrap();
-        assert_eq!(budget.host_limits.lock().unwrap().len(), 1);
-        drop((first, second));
-    }
-
-    #[tokio::test]
-    async fn host_limiters_keep_different_hosts_independent() {
-        let budget = RequestBudget::new(10);
-        let cancelled = AtomicBool::new(false);
-        let deadline = Instant::now() + Duration::from_secs(1);
-        let github = budget
-            .acquire_host("api.github.com", &cancelled, deadline)
-            .await
-            .unwrap();
-        let cran = budget
-            .acquire_host("cloud.r-project.org", &cancelled, deadline)
-            .await
-            .unwrap();
-        assert_eq!(budget.host_limits.lock().unwrap().len(), 2);
-        drop((github, cran));
-    }
-}
+#[path = "search_context_tests.rs"]
+mod tests;

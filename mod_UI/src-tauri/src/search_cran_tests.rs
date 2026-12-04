@@ -10,6 +10,7 @@ async fn 当前版本不匹配时继续查找archive() {
     let client = build_client(&settings).unwrap();
     let round_text = RoundTextCache::new();
     let mut context = SearchContext {
+        failure_kind: Default::default(),
         log_emitter: None,
         client: &client,
         settings: &settings,

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PanelHeader } from "./components";
-import { DependencyGraphView, DependencyListView } from "./DependencyViews";
+import { DependencyGraphView as DependencyGraphViewBase, DependencyListView } from "./DependencyViews";
 import type { DependencyGraph, SearchResult, SmartSuggestion } from "./utils";
 import { isPlainMissingResult, uniquePackages } from "./reportUtils";
 import { ReportActions as ReportActionsBase } from "./ReportActions";
@@ -16,6 +16,7 @@ export interface ReportViewProps {
   results: SearchResult[];
   logs: string[];
   dependencyGraph: DependencyGraph | null;
+  onDependencyGraphChange?: (graph: DependencyGraph) => void;
   packageCount: number;
   uniqueFoundCount: number;
   smartSuggestions: SmartSuggestion[];
@@ -26,6 +27,7 @@ export interface ReportViewProps {
   onStatusChange: (status: string) => void;
   onApplySmartSuggestion: (suggestion: SmartSuggestion) => void;
   onRetryMissing: (packages: string[]) => void;
+  onRetryResults?: (packages: string[]) => void;
   onCancelPackage?: (packageName: string) => void;
   onOpenSettings?: () => void;
 }
@@ -35,7 +37,8 @@ export function ReportView({
   onOpenSettings = () => {},
   results: rawResults,
   logs,
-  dependencyGraph,
+  dependencyGraph: originalGraph,
+  onDependencyGraphChange,
   packageCount,
   uniqueFoundCount,
   smartSuggestions,
@@ -45,10 +48,22 @@ export function ReportView({
   onClearLogs,
   onStatusChange,
   onApplySmartSuggestion,
-  onRetryMissing,
+  onRetryMissing: refillMissing,
+  onRetryResults,
   onCancelPackage,
   settings = defaultSettings,
 }: ReportViewProps & { settings?: Settings }) {
+  const onRetryMissing = onRetryResults ?? refillMissing;
+  const [retriedGraph, setRetriedGraph] = useState<{ original: DependencyGraph; value: DependencyGraph } | null>(null);
+  const dependencyGraph = retriedGraph?.original === originalGraph ? retriedGraph.value : originalGraph;
+  const dependencyViewProps = useRef({ searching, originalGraph, onDependencyGraphChange });
+  dependencyViewProps.current = { searching, originalGraph, onDependencyGraphChange };
+  const DependencyGraphView = useCallback(({ graph }: { graph: DependencyGraph }) => <DependencyGraphViewBase
+    graph={graph} searching={dependencyViewProps.current.searching} onChange={(value) => {
+      const current = dependencyViewProps.current;
+      if (current.originalGraph) setRetriedGraph({ original: current.originalGraph, value });
+      current.onDependencyGraphChange?.(value);
+    }} />, []);
   const commandOptions = useMemo(() => ({
     method: "auto" as const,
     conditional: settings.conditional,
@@ -99,6 +114,11 @@ export function ReportView({
   const failureGroups = useMemo(() => ({ missing: uniquePackages(results.filter(isPlainMissingResult)), timeout: uniquePackages(results.filter((r) => !r.found && r.status === "timeout")), rateLimited: uniquePackages(results.filter((r) => !r.found && r.status === "rateLimited")), error: uniquePackages(results.filter((r) => !r.found && r.status === "error")) }), [results]);
   useEffect(() => { const onKey = (event: KeyboardEvent) => { if (event.altKey && event.key === "1") setActiveTab("graph"); if (event.altKey && event.key === "2") setActiveTab("list"); }; window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey); }, []);
   const toggleFilter = useCallback((filter: "found" | "missing" | "error") => setResultFilter((current) => current === filter ? "all" : filter), []);
-  const retryFailureGroup = useCallback((label: string, packages: string[]) => { if (!searching && packages.length) { onRetryMissing(packages); onStatusChange(`已回填 ${packages.length} 个${label}包，可重新检索`); } }, [onRetryMissing, onStatusChange, searching]);
+  const retryFailureGroup = useCallback((label: string, packages: string[]) => {
+    if (!searching && packages.length) {
+      onRetryMissing(packages);
+      if (!onRetryResults) onStatusChange(`已回填 ${packages.length} 个${label}包，可重新检索`);
+    }
+  }, [onRetryMissing, onRetryResults, onStatusChange, searching]);
   return <div className={`report-layout ${dependencyGraph ? "has-deps" : ""}`}><ReportOverview results={results} packageCount={packageCount} uniqueFoundCount={uniqueFoundCount} searching={searching} searchDuration={searchDuration} stageTimings={stageTimings} smartSuggestions={smartSuggestions} failureGroups={failureGroups} resultFilter={resultFilter} toggleFilter={toggleFilter} retryFailureGroup={retryFailureGroup} onApplySmartSuggestion={onApplySmartSuggestion} /><section className="panel report-panel"><div className="report-panel-header"><PanelHeader step="结果" title="来源验证" meta={searching ? "实时更新" : searchDuration != null ? `已完成 · ${(searchDuration / 1000).toFixed(1)}s` : "已完成"} />{results.length > 0 && <ReportActionsBase results={results} selectedResults={selectedResults} searching={searching} packageCount={packageCount} uniqueFoundCount={uniqueFoundCount} searchDuration={searchDuration} onStatusChange={onStatusChange} onRetryMissing={onRetryMissing} settings={settings} />}</div><ReportResultsTable results={results} searching={searching} resultFilter={resultFilter} setResultFilter={setResultFilter} selectedResults={selectedResults} setSelectedResults={setSelectedResults} onStatusChange={onStatusChange} onCancelPackage={onCancelPackage} onRetryMissing={onRetryMissing} /></section>{dependencyGraph && <section className="panel dependency-panel"><PanelHeader step="扩展" title="依赖关系智能分析" meta={`共构建 ${dependencyGraph.summary.totalNodes} 个包节点，${dependencyGraph.summary.totalEdges} 条依赖链路`} /><div className="dependency-content-wrapper"><div className="tab-header"><button className={`tab-btn ${activeTab === "graph" ? "active" : ""}`} onClick={() => setActiveTab("graph")}>依赖关系图谱<span className="kbd-hint">Alt+1</span></button><button className={`tab-btn ${activeTab === "list" ? "active" : ""}`} onClick={() => setActiveTab("list")}>依赖清单列表<span className="kbd-hint">Alt+2</span></button></div>{activeTab === "graph" ? <DependencyGraphView graph={dependencyGraph} /> : <DependencyListView graph={dependencyGraph} />}</div></section>}<AiAssistantPanel input={input} results={results} logs={logs} enabled={settings.aiEnabled} onStatusChange={onStatusChange} onOpenSettings={onOpenSettings} /><ReportLogs logs={logs} searching={searching} onClearLogs={onClearLogs} onStatusChange={onStatusChange} /></div>;
 }

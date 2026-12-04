@@ -8,6 +8,7 @@ mod commands_search;
 mod commands_settings;
 mod commands_settings_runtime;
 mod dependency;
+mod dependency_retry;
 #[cfg(test)]
 mod integration_baselines;
 mod limits;
@@ -62,6 +63,7 @@ pub fn run() {
             commands_browser::open_package_search,
             commands_browser::open_package_page,
             commands_search::start_search,
+            commands_search::retry_dependency_nodes,
             commands_search::start_binary_search,
             commands_search::stop_search,
             commands_search::pause_search,

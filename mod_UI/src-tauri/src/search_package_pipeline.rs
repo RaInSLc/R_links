@@ -8,6 +8,7 @@ pub(crate) async fn search_one_package(
     total: usize,
 ) {
     let mut loop_package = package.clone();
+    let _ = context.take_failure();
     let mut has_retried_casing = false;
     let mut errors = Vec::new();
 
@@ -174,7 +175,12 @@ pub(crate) async fn search_one_package(
                     "rateLimited",
                 )
             } else if !errors.is_empty() {
-                (errors.join("; "), "error")
+                let message = errors.join("; ");
+                let status = context
+                    .take_failure()
+                    .unwrap_or(FailureKind::Network)
+                    .status();
+                (message, status)
             } else {
                 ("所有来源均未找到".to_string(), "notFound")
             };
@@ -249,6 +255,51 @@ mod retry_tests {
     use super::*;
 
     #[tokio::test]
+    async fn final_failure_status_does_not_classify_display_message() {
+        let settings = Settings::default();
+        let client = build_client(&settings).unwrap();
+        let cancelled = AtomicBool::new(false);
+        let budget = RequestBudget::new(20);
+        let timed_out = AtomicBool::new(false);
+        let cache = RoundTextCache::new();
+        let mut logs = Vec::new();
+        let mut context = SearchContext {
+            failure_kind: Default::default(),
+            log_emitter: None,
+            client: &client,
+            settings: &settings,
+            round_text: &cache,
+            cancelled: &cancelled,
+            budget: &budget,
+            deadline: Instant::now() + Duration::from_secs(5),
+            timed_out: &timed_out,
+            logs: &mut logs,
+            result_limit_reached: false,
+            github_rate_limited: false,
+        };
+        MOCK_GET_TEXT.with(|mock| {
+            *mock.borrow_mut() = Some(Box::new(|_| {
+                Err("展示文字包含解析、UTF-8、429、超过大小限制".into())
+            }))
+        });
+        let package = PackageInput {
+            raw: "demo".into(),
+            name: "demo".into(),
+            version: String::new(),
+            source_hint: Some("cran".into()),
+        };
+        let mut results = Vec::new();
+        search_one_package(&mut context, &mut results, &package, 0, 1).await;
+        MOCK_GET_TEXT.with(|mock| *mock.borrow_mut() = None);
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].status, "error");
+        assert!(results[0].message.contains("429"));
+        println!(
+            "EVIDENCE final_status=error despite misleading parse/429/size message; results=1"
+        );
+    }
+
+    #[tokio::test]
     async fn retry_backoff_delays_without_consuming_budget_and_observes_stop() {
         let settings = Settings::default();
         let client = build_client(&settings).unwrap();
@@ -258,6 +309,7 @@ mod retry_tests {
         let mut logs = Vec::new();
         let round_text = RoundTextCache::new();
         let mut context = SearchContext {
+            failure_kind: Default::default(),
             log_emitter: None,
             client: &client,
             settings: &settings,

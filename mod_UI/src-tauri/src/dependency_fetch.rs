@@ -36,10 +36,7 @@ pub(crate) fn build_dependency_urls(
             };
         for bioc_version in bioc_versions {
             for category in BIOC_DEPENDENCY_CATEGORIES {
-                urls.push((
-                    format!("https://bioconductor.org/packages/{bioc_version}/{category}/src/contrib/PACKAGES"),
-                    true,
-                ));
+                urls.push((format!("https://bioconductor.org/packages/{bioc_version}/{category}/src/contrib/PACKAGES"), true));
             }
         }
     } else if source.eq_ignore_ascii_case("github") {
@@ -132,16 +129,63 @@ pub(crate) async fn fetch_description(
     let urls = build_dependency_urls(package, source, repository, mirror);
 
     for (url, is_packages_index) in urls {
+        if cancelled.load(std::sync::atomic::Ordering::SeqCst) || budget.is_exhausted() {
+            return Err("检索已停止".to_string());
+        }
+        if Instant::now() >= deadline {
+            return Err("检索任务超时".to_string());
+        }
         // 同一轮次内多个依赖包会请求相同的 Bioc `PACKAGES` 索引；
         // 通过轮次缓存共享一次实际下载，失败不入缓存。
         let text = match round_text.dependency_cell(&url) {
-            Some(cell) => cell
-                .get_or_try_init(|| {
-                    fetch_dependency_text(client, &url, cancelled, budget, deadline)
-                })
-                .await
-                .map(|value| value.clone())?,
-            None => fetch_dependency_text(client, &url, cancelled, budget, deadline).await?,
+            Some(cell) => {
+                let initially_empty = cell.get().is_none();
+                let initialized_here = AtomicBool::new(false);
+                round_text.observe_cell(&cell);
+                let initialized = await_or_stop(
+                    cell.get_or_try_init(|| {
+                        initialized_here.store(true, std::sync::atomic::Ordering::SeqCst);
+                        crate::search::initialize_value(
+                            &round_text.dependency_budget,
+                            MAX_DEPENDENCY_METADATA_BYTES,
+                            async {
+                                fetch_dependency_text(client, &url, cancelled, budget, deadline)
+                                    .await
+                                    .map(|value| value.map(std::sync::Arc::new))
+                            },
+                            |value| value.capacity(),
+                        )
+                    }),
+                    cancelled,
+                    budget,
+                    deadline,
+                )
+                .await?;
+                if initialized.is_ok()
+                    && initially_empty
+                    && !initialized_here.load(std::sync::atomic::Ordering::SeqCst)
+                {
+                    round_text
+                        .cache_waits
+                        .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                }
+                match initialized {
+                    Ok(value) => value.clone(),
+                    Err(crate::search::InitError::Fetch(error)) => return Err(error),
+                    Err(crate::search::InitError::Bypass) => {
+                        round_text
+                            .cache_bypasses
+                            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                        fetch_dependency_text(client, &url, cancelled, budget, deadline)
+                            .await?
+                            .map(std::sync::Arc::new)
+                    }
+                    Err(crate::search::InitError::Uncached(value)) => value,
+                }
+            }
+            None => fetch_dependency_text(client, &url, cancelled, budget, deadline)
+                .await?
+                .map(std::sync::Arc::new),
         };
         let Some(text) = text else {
             continue;
@@ -151,7 +195,7 @@ pub(crate) async fn fetch_description(
                 return Ok(entry);
             }
         } else if !text.trim().is_empty() {
-            return Ok(text);
+            return Ok((*text).clone());
         }
     }
     Err(format!("无法获取包 {} 的 DESCRIPTION 元数据", package))
@@ -174,17 +218,20 @@ async fn fetch_dependency_text(
     budget.try_acquire()?;
     let mut resp = match await_or_stop(client.get(url).send(), cancelled, budget, deadline).await? {
         Ok(resp) => resp,
-        Err(_) => return Ok(None),
+        Err(error) => return Err(format!("依赖元数据请求失败: {error}")),
     };
-    if !resp.status().is_success() {
+    if resp.status() == reqwest::StatusCode::NOT_FOUND {
         return Ok(None);
+    }
+    if !resp.status().is_success() {
+        return Err(format!("依赖元数据 HTTP {}", resp.status()));
     }
     // 依赖路径上限见 limits::MAX_DEPENDENCY_METADATA_BYTES（含 Bioc PACKAGES 索引）。
     if resp
         .content_length()
         .is_some_and(|length| length > MAX_DEPENDENCY_METADATA_BYTES as u64)
     {
-        return Ok(None);
+        return Err("依赖元数据超过读取限制".into());
     }
     let mut body = Vec::new();
     while let Some(chunk) = await_or_stop(resp.chunk(), cancelled, budget, deadline)
@@ -196,7 +243,9 @@ async fn fetch_dependency_text(
         }
         body.extend_from_slice(&chunk);
     }
-    Ok(String::from_utf8(body).ok())
+    String::from_utf8(body)
+        .map(Some)
+        .map_err(|_| "依赖元数据 UTF-8 解析失败".into())
 }
 
 pub(crate) fn extract_packages_index_entry(
@@ -222,4 +271,132 @@ pub(crate) fn extract_packages_index_entry(
         return Some(entry.to_string());
     }
     None
+}
+
+#[cfg(test)]
+mod cache_stop_tests {
+    use super::*;
+    use std::sync::atomic::Ordering;
+    use std::time::Duration;
+
+    const URL: &str = "https://cloud.r-project.org/web/packages/demo/DESCRIPTION";
+
+    #[tokio::test]
+    async fn dependency_cache_rejects_stopped_warm_and_cold_reads() {
+        for warm in [false, true] {
+            for reason in 0..3 {
+                let client = reqwest::Client::new();
+                let cache = RoundTextCache::new();
+                let cell = cache.dependency_cell(URL).unwrap();
+                let value = Some(std::sync::Arc::new(
+                    "Package: demo\nVersion: 1.0\n".to_string(),
+                ));
+                if warm {
+                    cell.set(value.clone()).unwrap();
+                }
+                let cancelled = AtomicBool::new(reason == 0);
+                let budget = RequestBudget::new(10);
+                if reason == 2 {
+                    for _ in 0..11 {
+                        let _ = budget.try_acquire();
+                    }
+                }
+                let deadline = if reason == 1 {
+                    Instant::now() - Duration::from_secs(1)
+                } else {
+                    Instant::now() + Duration::from_secs(10)
+                };
+                let result = fetch_description(
+                    &client,
+                    "demo",
+                    "cran",
+                    "",
+                    "",
+                    "https://cloud.r-project.org",
+                    &cancelled,
+                    &budget,
+                    deadline,
+                    &cache,
+                )
+                .await;
+                assert!(result.is_err(), "停止状态不得返回缓存元数据");
+                assert_eq!(cell.get(), if warm { Some(&value) } else { None });
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn dependency_cache_waiter_observes_deadline_and_cancellation() {
+        for cancel in [false, true] {
+            let client = reqwest::Client::new();
+            let cache = RoundTextCache::new();
+            let cell = cache.dependency_cell(URL).unwrap();
+            let cancelled = AtomicBool::new(false);
+            let budget = RequestBudget::new(10);
+            let deadline = Instant::now() + Duration::from_millis(if cancel { 2000 } else { 20 });
+            let mut initialize = Box::pin(cell.get_or_try_init(|| {
+                std::future::pending::<Result<Option<std::sync::Arc<String>>, String>>()
+            }));
+            let wait = async {
+                tokio::task::yield_now().await;
+                fetch_description(
+                    &client,
+                    "demo",
+                    "cran",
+                    "",
+                    "",
+                    "https://cloud.r-project.org",
+                    &cancelled,
+                    &budget,
+                    deadline,
+                    &cache,
+                )
+                .await
+            };
+            let cancel_later = async {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+                if cancel {
+                    cancelled.store(true, Ordering::SeqCst);
+                }
+                std::future::pending::<()>().await;
+            };
+            {
+                tokio::pin!(wait, cancel_later);
+                tokio::select! {
+                    biased;
+                    _ = &mut initialize => panic!("初始化器不应完成"),
+                    _ = &mut cancel_later => unreachable!(),
+                    result = &mut wait => {
+                        let expected = if cancel { "检索已停止" } else { "检索任务超时" };
+                        assert_eq!(result.unwrap_err(), expected);
+                    }
+                    _ = tokio::time::sleep(Duration::from_millis(500)) => panic!("依赖缓存等待未响应停止信号"),
+                }
+            }
+            assert!(cell.get().is_none());
+            assert_eq!(budget.remaining(), 10);
+            drop(initialize);
+            cell.set(Some(std::sync::Arc::new(
+                "Package: demo\nVersion: 1.0\n".to_string(),
+            )))
+            .unwrap();
+            cancelled.store(false, Ordering::SeqCst);
+            let recovered = fetch_description(
+                &client,
+                "demo",
+                "cran",
+                "",
+                "",
+                "https://cloud.r-project.org",
+                &cancelled,
+                &budget,
+                Instant::now() + Duration::from_secs(1),
+                &cache,
+            )
+            .await
+            .unwrap();
+            assert!(recovered.contains("Package: demo"));
+            assert_eq!(budget.remaining(), 10);
+        }
+    }
 }

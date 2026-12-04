@@ -17,6 +17,8 @@ export interface SearchResult {
   invalidated?: boolean;
 }
 export interface DependencyNode {
+  reason?: string;
+  repository?: string;
   package: string;
   source: string;
   version: string;

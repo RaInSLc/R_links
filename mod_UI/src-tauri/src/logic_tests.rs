@@ -277,9 +277,7 @@ mod tests {
         )
         .expect("本地 HTTP 归档 URL 应使用远程归档安装");
 
-        assert!(output.contains(
-            "remotes::install_url(\"http://192.168.5.250:8011/softs/Rpackages/scTenifoldNet_1.3.tar.gz\""
-        ));
+        assert!(output.contains("remotes::install_url(\"http://192.168.5.250:8011/softs/Rpackages/scTenifoldNet_1.3.tar.gz\""));
         assert!(!output.contains("install.packages(\"scTenifoldNet\""));
     }
 
@@ -329,7 +327,9 @@ mod tests {
         let script = generate_script("oncoPredict", &options, &results).expect("生成脚本成功");
 
         assert!(script.contains("# [CRAN 已下架并归档: v0.2.0 | 自动同步]"));
-        assert!(script.contains("remotes::install_version(\"oncoPredict\", version = \"0.2.0\", repos = \"https://cloud.r-project.org\", upgrade = \"never\", dependencies = FALSE)"));
+        assert!(
+            script.contains("remotes::install_version(\"oncoPredict\", version = \"0.2.0\", repos = \"https://cloud.r-project.org\", upgrade = \"never\", dependencies = FALSE)")
+        );
     }
 
     #[test]

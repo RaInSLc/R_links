@@ -54,14 +54,8 @@ mod tests {
             "install.packages(\"demo\", repos = \"http://example.com\", dependencies = TRUE)"
         )
         .is_none());
-        assert!(supported_history_command(
-            "install.packages(\"demo\", repos = \"https://cloud.r-project.org\", dependencies = TRUE)"
-        )
-        .is_some());
-        assert!(supported_history_command(
-            "install.packages(\"demo\", repos = \"https://cloud.r-project.org?token=secret\", dependencies = TRUE)"
-        )
-        .is_none());
+        assert!(supported_history_command("install.packages(\"demo\", repos = \"https://cloud.r-project.org\", dependencies = TRUE)").is_some());
+        assert!(supported_history_command("install.packages(\"demo\", repos = \"https://cloud.r-project.org?token=secret\", dependencies = TRUE)").is_none());
         assert!(supported_history_command(
             "remotes::install_version(\"demo\", version = \"1.2.3\", repos = \"https://cloud.r-project.org/\", upgrade = \"never\", dependencies = TRUE)"
         )
@@ -70,22 +64,13 @@ mod tests {
             "remotes::install_version(\"demo\", version = \"1.2.3\", repos = \"https://cloud.r-project.org/#cran\", upgrade = \"never\", dependencies = TRUE)"
         )
         .is_none());
-        assert!(supported_history_command(
-            "remotes::install_url(\"https://example.org/src/contrib/demo_1.0.0.tar.gz\", dependencies = TRUE)"
-        )
-        .is_some());
-        assert!(supported_history_command(
-            "remotes::install_url(\"https://example.org:443/src/contrib/demo_1.0.0.tar.gz\", dependencies = TRUE)"
-        )
-        .is_some());
+        assert!(supported_history_command("remotes::install_url(\"https://example.org/src/contrib/demo_1.0.0.tar.gz\", dependencies = TRUE)").is_some());
+        assert!(supported_history_command("remotes::install_url(\"https://example.org:443/src/contrib/demo_1.0.0.tar.gz\", dependencies = TRUE)").is_some());
         assert!(supported_history_command(
             "remotes::install_url(\"https://github.com/owner/demo\", dependencies = TRUE)"
         )
         .is_none());
-        assert!(supported_history_command(
-            "devtools::install_url(\"https://example.org/demo_1.0.0.tar.gz?token=secret\", dependencies = TRUE)"
-        )
-        .is_none());
+        assert!(supported_history_command("devtools::install_url(\"https://example.org/demo_1.0.0.tar.gz?token=secret\", dependencies = TRUE)").is_none());
     }
 
     #[test]
@@ -235,10 +220,7 @@ mod tests {
 
         assert!(build_history_records(&script).is_empty());
 
-        let script = format!(
-            "install.packages(\"demo\", repos = \"https://cloud.r-project.org/\", dependencies = TRUE)\n{}",
-            "# ignored\n\n".repeat(MAX_HISTORY_SCAN_LINES + 10)
-        );
+        let script = format!("install.packages(\"demo\", repos = \"https://cloud.r-project.org/\", dependencies = TRUE)\n{}", "# ignored\n\n".repeat(MAX_HISTORY_SCAN_LINES + 10));
 
         assert_eq!(build_history_records(&script).len(), 1);
     }

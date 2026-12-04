@@ -19,6 +19,10 @@ pub struct DependencyNode {
     pub direct_dependency_count: usize,
     pub heavy_dependency_count: usize,
     pub status: String,
+    #[serde(default)]
+    pub reason: String,
+    #[serde(default)]
+    pub repository: String,
 }
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]

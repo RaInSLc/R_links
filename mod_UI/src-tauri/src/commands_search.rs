@@ -6,6 +6,64 @@ use crate::{
 };
 use tauri::{AppHandle, State};
 #[tauri::command]
+pub(crate) async fn retry_dependency_nodes(
+    app: AppHandle,
+    state: State<'_, SearchState>,
+    run_id: u64,
+    graph: crate::models::DependencyGraph,
+) -> Result<crate::models::DependencyGraph, String> {
+    if graph.nodes.len() > 500 || graph.edges.len() > 5000 {
+        return Err("依赖图超过局部重试限制".into());
+    }
+    let run = state.try_begin(run_id)?;
+    let existing = crate::commands_settings_runtime::load_existing_settings_for_runtime(&app)?;
+    let mut settings = existing;
+    settings.max_dependency_depth = 0;
+    settings.use_cache = false;
+    let roots = crate::dependency_retry::retry_roots(&graph);
+    for root in &roots {
+        if !crate::logic::is_valid_package_name(&root.package)
+            || !matches!(
+                root.source.as_str(),
+                "cran" | "bioc" | "biocGit" | "github" | "none"
+            )
+        {
+            return Err("依赖节点身份无效".into());
+        }
+        if root.source == "github"
+            && crate::logic::normalize_github_repository(&root.repository).is_none()
+            && !root.package.contains('/')
+        {
+            return Err("GitHub 依赖缺少仓库身份，请重新检索".into());
+        }
+    }
+    settings.max_dependency_nodes = roots.len().max(1);
+    let client = search::build_client(&settings)?;
+    let budget = search::RequestBudget::new(100);
+    let cache = search::RoundTextCache::new();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    let recovered = search::await_or_stop(
+        crate::dependency::resolve_dependencies(
+            &app,
+            &client,
+            &roots,
+            &settings,
+            run.cancelled(),
+            &budget,
+            deadline,
+            &cache,
+        ),
+        run.cancelled(),
+        &budget,
+        deadline,
+    )
+    .await??;
+    if run.cancelled().load(std::sync::atomic::Ordering::SeqCst) {
+        return Err("依赖重试已停止".into());
+    }
+    Ok(crate::dependency_retry::merge_retry(graph, recovered))
+}
+#[tauri::command]
 pub(crate) fn stop_search(state: State<'_, SearchState>, run_id: u64) -> bool {
     state.request_stop(run_id)
 }

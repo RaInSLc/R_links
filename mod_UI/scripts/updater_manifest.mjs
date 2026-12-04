@@ -124,25 +124,68 @@ export function buildUpdaterManifest({ version, tag, owner, repo, artifact, note
   };
 }
 
+function isValidPublicationDate(value) {
+  if (typeof value !== "string") return false;
+  const match = /^(\d{4})-(\d{2})-(\d{2})T([01]\d|2[0-3]):([0-5]\d):([0-5]\d)(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/i.exec(value);
+  if (!match) return false;
+  const [, yearText, monthText, dayText] = match;
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysInMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  return month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth[month - 1];
+}
+
+function isValidSemanticVersion(value) {
+  if (typeof value !== "string") return false;
+  const core = "(0|[1-9][0-9]*)";
+  const identifiers = "[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*";
+  const pattern = new RegExp(`^${core}\\.${core}\\.${core}(?:-(${identifiers}))?(?:\\+${identifiers})?$`);
+  const match = pattern.exec(value);
+  if (!match || match[0] !== value) return false;
+  return !match[4] || match[4].split(".").every((part) => !/^[0-9]+$/.test(part) || part === "0" || part[0] !== "0");
+}
+
+function isValidDownloadUrl(value) {
+  if (typeof value !== "string" || !value.startsWith("https://")) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && Boolean(url.hostname) && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
 /** 校验清单结构；返回问题列表，空数组表示通过。 */
 export function validateUpdaterManifest(manifest, { expectedVersion }) {
   const problems = [];
   if (!manifest || typeof manifest !== "object") return ["清单不是 JSON 对象"];
-  if (!manifest.version) problems.push("缺少 version");
-  if (expectedVersion && manifest.version !== expectedVersion) {
+  if (!isValidSemanticVersion(manifest.version)) {
+    problems.push("version 必须是有效的语义化版本号");
+  }
+  if (expectedVersion && typeof manifest.version === "string" && manifest.version !== expectedVersion) {
     problems.push(`version=${manifest.version} 与预期 ${expectedVersion} 不一致`);
   }
-  if (!manifest.pub_date) problems.push("缺少 pub_date");
+  if (!isValidPublicationDate(manifest.pub_date)) {
+    problems.push("pub_date 必须是有效的带时区 RFC 3339 时间戳");
+  }
   const platforms = manifest.platforms;
-  if (!platforms || typeof platforms !== "object" || Object.keys(platforms).length === 0) {
-    problems.push("缺少 platforms");
+  if (!platforms || typeof platforms !== "object" || Array.isArray(platforms) || Object.keys(platforms).length === 0) {
+    problems.push("platforms 必须是非空对象");
     return problems;
   }
   for (const [name, platform] of Object.entries(platforms)) {
+    if (!platform || typeof platform !== "object" || Array.isArray(platform)) {
+      problems.push(`platforms.${name} 必须是对象`);
+      continue;
+    }
     if (!platform?.url) problems.push(`platforms.${name} 缺少 url`);
-    if (!platform?.signature) problems.push(`platforms.${name} 缺少 signature`);
-    if (platform?.url && !platform.url.startsWith("https://")) {
-      problems.push(`platforms.${name} 的 url 不是 https`);
+    if (typeof platform.signature !== "string" || !platform.signature.trim()) {
+      problems.push(`platforms.${name} 的 signature 必须是非空字符串`);
+    }
+    if (platform?.url && !isValidDownloadUrl(platform.url)) {
+      problems.push(`platforms.${name} 的 url 不是有效的 HTTPS 地址`);
     }
   }
   return problems;

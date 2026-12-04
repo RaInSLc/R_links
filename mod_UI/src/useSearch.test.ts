@@ -131,12 +131,48 @@ describe('useSearch Hook', () => {
     expect(mergeSearchLogs(['开始'], ['开始', 'CRAN 命中', '检索完成'])).toEqual(['开始', 'CRAN 命中', '检索完成']);
   });
 
+  it('定向重试只查询目标并保留其他已完成结果', async () => {
+    vi.mocked(tauriCore.invoke).mockImplementation(async (_command, args) => ({
+      runId: (args as any).runId, stopped: true, logs: [],
+      results: [{ package: 'retryPkg', found: false, status: 'timeout', source: 'none' }],
+    }));
+    const status = vi.fn();
+    const { result } = renderHook(() => useSearch(status));
+    act(() => result.current.setResults([{ package: 'completed', found: true, source: 'cran',
+      requestedVersion: '', latestVersion: '1.0', repository: '', realName: 'completed', message: '', status: 'found' }]));
+    await act(async () => {
+      await result.current.startSearch('retryPkg', defaultSettings, false, vi.fn(), vi.fn(), true);
+    });
+    expect(result.current.results.map(item => item.package)).toEqual(['completed', 'retryPkg']);
+    expect(tauriCore.invoke).toHaveBeenCalledWith('start_search', expect.objectContaining({ input: 'retryPkg' }));
+  });
+
+  it.each(['pip', 'conda'] as const)('%s定向重试保留已完成结果', async (ecosystem) => {
+    vi.mocked(tauriCore.invoke).mockImplementation(async (_command, args) => ({
+      runId: (args as any).runId, stopped: false, logs: [],
+      results: [{ package: 'retryPkg', found: true, status: 'found', source: ecosystem,
+        requestedVersion: '', latestVersion: '2.0', repository: '', realName: 'retryPkg', message: '' }],
+    }));
+    const status = vi.fn();
+    const { result } = renderHook(() => useSearch(status));
+    act(() => result.current.setResults([{ package: 'completed', found: true, source: ecosystem,
+      requestedVersion: '', latestVersion: '1.0', repository: '', realName: 'completed', message: '', status: 'found' }]));
+    await act(async () => {
+      await result.current.startMultiEcosystemSearch('retryPkg', ecosystem, defaultSettings, false, vi.fn(), true);
+    });
+    expect(result.current.results.map(item => item.package)).toEqual(['completed', 'retryPkg']);
+    expect(tauriCore.invoke).toHaveBeenCalledWith('search_multi_ecosystem',
+      expect.objectContaining({ input: 'retryPkg', ecosystem }));
+  });
+
   it('在收到具有匹配 runId 的 search-log-batch 事件时，应收集并拼接日志消息', async () => {
     let lastRunId = 0;
+    let finishSearch!: () => void;
+    const pendingSearch = new Promise<void>((resolve) => { finishSearch = resolve; });
     vi.mocked(tauriCore.invoke).mockImplementation(async (cmd, args) => {
       if (cmd === 'start_search') {
         lastRunId = (args as any).runId;
-        await new Promise((resolve) => setTimeout(resolve, 50));
+        await pendingSearch;
         return {
           runId: lastRunId,
           results: [],
@@ -185,6 +221,7 @@ describe('useSearch Hook', () => {
     expect(result.current.logs).toContain('测试日志信息 2');
 
     await act(async () => {
+      finishSearch();
       if (searchPromise) await searchPromise;
     });
   });

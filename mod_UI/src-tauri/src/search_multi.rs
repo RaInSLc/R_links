@@ -116,7 +116,8 @@ pub async fn search(
             }
         }
     }
-    let grammar = regex::Regex::new(r"^[A-Za-z0-9][A-Za-z0-9._-]*(?:(?:==|!=|>=|<=|~=|>|<|=)[0-9]+(?:\.[0-9]+)*(?:,(?:==|!=|>=|<=|~=|>|<|=)[0-9]+(?:\.[0-9]+)*)*)?$").map_err(|error| error.to_string())?;
+    let grammar = regex::Regex::new(r"^[A-Za-z0-9][A-Za-z0-9._-]*(?:(?:==|!=|>=|<=|~=|>|<|=)[0-9]+(?:\.[0-9]+)*(?:,(?:==|!=|>=|<=|~=|>|<|=)[0-9]+(?:\.[0-9]+)*)*)?$")
+        .map_err(|error| error.to_string())?;
     for line in input
         .lines()
         .map(str::trim)
