@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## [2026-12-06 16:04:00 +08:00] - GitHub 仓库设为公开并完成自动更新全链路验收
+
+- 仓库设置：已将 `https://github.com/RaInSLc/R_links` 可见性切换为 Public；核对非商用许可（PolyForm Noncommercial License 1.0.0）与 Release `v0.2.47 Latest` 展示正常。
+- 自动更新验收：实测 `node scripts/verify_updater.mjs --post-release`（含私钥↔公钥同源校验）全部通过（exit 0）；匿名端点 `releases/latest/download/latest.json` 返回 HTTP 200（`version = 0.2.47`），并成功下载 `R.Package.Command.Center_0.2.47_x64-setup.exe`（3,868,023 字节）通过 minisign 签名验签。
+- 文档：操作记录保存至 `报告\ai_docs\操作记录\2026-12-06_操作记录_仓库公开与自动更新全链路验收.md`。
+
 ## [2026-12-06 15:52:00 +08:00] - 闭环断口收口：修复 updater 严检反转、同步本地产物与清理残留
 
 - 自动更新校验：修复 `mod_UI\scripts\verify_updater.mjs` 第 341/350 行 `report(strict, ...)` 布尔反转缺陷（改为 `report(!strict, ...)`），消除 `--post-release` 严格模式下误放行远端 HTTP 404/网络异常的假闭环；新增 `mod_UI\scripts\verify_updater.test.mjs` 3 个回归用例。
