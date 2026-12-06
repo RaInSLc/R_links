@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## [2026-12-06 15:52:00 +08:00] - 闭环断口收口：修复 updater 严检反转、同步本地产物与清理残留
+
+- 自动更新校验：修复 `mod_UI\scripts\verify_updater.mjs` 第 341/350 行 `report(strict, ...)` 布尔反转缺陷（改为 `report(!strict, ...)`），消除 `--post-release` 严格模式下误放行远端 HTTP 404/网络异常的假闭环；新增 `mod_UI\scripts\verify_updater.test.mjs` 3 个回归用例。
+- 本地打包脚本：`mod_UI\scripts\build_local.mjs` 新增 `--portable-only` / `--no-bundle` 模式，并为 `publishFixedNamePortable` 增加 SHA-256 幂等跳过，同步 `release\portable-latest.txt` 至 `0.2.47` 并移除过期的 `0.2.46` `release\latest.json`。
+- 规模门禁：下调 `mod_UI\scripts\check_source_size.mjs` 4 个文件的超长行基线（删除 `search_multi.rs`，`AppContent.tsx` 6→5、`ReportActions.tsx` 7→1、`useAppActions.ts` 8→7）。
+- 工作区卫生：清理 `mod_UI\*.log`（24 个），归档 `mod_UI\报告\` 与 `报告\` 根目录 6 个旧脚本至 `报告\legacy\`。
+- 验证：`node --test scripts/verify_updater.test.mjs` 3/3 通过；`npm run check:size`（0 下调提示）、`npm run lint`、脚本语法检查与 `--pre-release` 通过；`--post-release` 已按预期真实拦截远端 404。
+
 ## [2026-12-06 15:46:00 +08:00] - 项目全景梳理与闭环评估（只读核验）
 
 - 范围：梳理 `mod_UI`（v0.2.47，提交基线 `790a7ae`）与 `报告\` 目录结构、前后端架构、质量门禁、远端发布/自动更新链路与本地 `release\` 交付产物，未修改产品源码。

@@ -151,20 +151,24 @@ function collectBuildProvenance() {
 function publishFixedNamePortable(source, releaseDir, version) {
   const target = path.join(releaseDir, FIXED_PORTABLE_NAME);
   const staging = path.join(releaseDir, `${FIXED_PORTABLE_NAME}.tmp`);
-  try {
-    if (fs.existsSync(target)) fs.rmSync(target, { force: true });
-  } catch (error) {
-    throw new Error(`固定名产物被占用，请先关闭正在运行的 ${FIXED_PORTABLE_NAME} 后重试（${error.message}）`);
-  }
-  // 先写临时文件再 rename，保证固定名产物要么完整存在、要么不存在，不留半成品。
-  try {
-    fs.copyFileSync(source, staging);
-    fs.renameSync(staging, target);
-  } finally {
-    if (fs.existsSync(staging)) fs.rmSync(staging, { force: true });
+  const sourceSha256 = sha256File(source);
+  const alreadyMatches = fs.existsSync(target) && sha256File(target) === sourceSha256;
+  if (!alreadyMatches) {
+    try {
+      if (fs.existsSync(target)) fs.rmSync(target, { force: true });
+    } catch (error) {
+      throw new Error(`固定名产物被占用，请先关闭正在运行的 ${FIXED_PORTABLE_NAME} 后重试（${error.message}）`);
+    }
+    // 先写临时文件再 rename，保证固定名产物要么完整存在、要么不存在，不留半成品。
+    try {
+      fs.copyFileSync(source, staging);
+      fs.renameSync(staging, target);
+    } finally {
+      if (fs.existsSync(staging)) fs.rmSync(staging, { force: true });
+    }
   }
   const sizeBytes = fs.statSync(target).size;
-  const sha256 = sha256File(target);
+  const sha256 = alreadyMatches ? sourceSha256 : sha256File(target);
   const provenance = collectBuildProvenance();
   const lines = [
     `version=${version}`,
@@ -181,15 +185,19 @@ function publishFixedNamePortable(source, releaseDir, version) {
 }
 
 async function main() {
+  const portableOnly = hasFlag("--portable-only") || hasFlag("--no-bundle");
   const hasSigningKey = Boolean(
     (process.env.TAURI_SIGNING_PRIVATE_KEY || "").trim()
     || (process.env.TAURI_SIGNING_PRIVATE_KEY_PATH || "").trim(),
   );
-  if (!config.createUpdaterArtifacts) {
+  if (!portableOnly && !config.createUpdaterArtifacts) {
     console.log("警告：tauri.conf.json 未开启 bundle.createUpdaterArtifacts，不会产出 .sig 与 latest.json。");
   }
   const args = [];
-  if (!hasSigningKey) {
+  if (portableOnly) {
+    args.push("--no-bundle");
+    console.log("提示：启用 --portable-only / --no-bundle 模式，仅构建并归档便携版 EXE 与 portable-latest.txt。");
+  } else if (!hasSigningKey) {
     // 没有签名密钥时必须在本次构建关掉 updater 产物，否则 CLI 会以
     // 「A public key has been found, but no private key」直接失败。
     args.push("--config", '{"bundle":{"createUpdaterArtifacts":false}}');
@@ -238,12 +246,15 @@ async function main() {
       : []
   ));
   // target 目录会保留历史签名包；仅允许当前版本参与更新清单生成。
-  const artifacts = hasSigningKey || hasFlag("--skip-build") ? collectUpdaterArtifacts().filter(
+  const artifacts = !portableOnly && (hasSigningKey || hasFlag("--skip-build")) ? collectUpdaterArtifacts().filter(
     (artifact) => path.basename(artifact.installer).includes(`_${config.version}_`),
   ) : [];
   for (const artifact of artifacts) verifyArtifactSignature(artifact, config.pubkey);
-  if (!fs.existsSync(portable) || installerNames.length === 0) throw new Error("当前版本构建产物不完整");
-  if (hasSigningKey && artifacts.length !== installerNames.length) throw new Error("当前版本签名产物不完整");
+  if (!fs.existsSync(portable)) throw new Error("当前版本构建产物缺少 mod_ui.exe");
+  if (!portableOnly && installerNames.length === 0) throw new Error("当前版本构建产物不完整");
+  if (!portableOnly && hasSigningKey && artifacts.length !== installerNames.length) {
+    throw new Error("当前版本签名产物不完整");
+  }
   const copied = [];
   const copy = (from, to) => {
     if (!fs.existsSync(from)) return;
@@ -254,15 +265,17 @@ async function main() {
   // 带版本号产物复制成功后再出固定名 portable（失败即整体报错退出）。
   publishFixedNamePortable(portable, releaseDir, config.version);
   copied.push(FIXED_PORTABLE_NAME, "portable-latest.txt");
-  for (const installer of installerNames) {
-    copy(installer, path.join(releaseDir, releaseAssetName(path.basename(installer))));
-    if (!artifacts.some((artifact) => artifact.installer === installer)) {
-      fs.rmSync(path.join(releaseDir, `${releaseAssetName(path.basename(installer))}.sig`), { force: true });
+  if (!portableOnly) {
+    for (const installer of installerNames) {
+      copy(installer, path.join(releaseDir, releaseAssetName(path.basename(installer))));
+      if (!artifacts.some((artifact) => artifact.installer === installer)) {
+        fs.rmSync(path.join(releaseDir, `${releaseAssetName(path.basename(installer))}.sig`), { force: true });
+      }
     }
-  }
-  for (const artifact of artifacts) {
-    const base = path.basename(artifact.installer);
-    copy(artifact.signature, path.join(releaseDir, `${releaseAssetName(base)}.sig`));
+    for (const artifact of artifacts) {
+      const base = path.basename(artifact.installer);
+      copy(artifact.signature, path.join(releaseDir, `${releaseAssetName(base)}.sig`));
+    }
   }
 
   // 生成并校验 latest.json

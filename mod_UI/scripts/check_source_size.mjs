@@ -26,13 +26,12 @@ const COMMENT_PREFIXES = ["//", "/*", "*", "*/"];
  * 修完某个文件的超长行后，请把它的数字改小或整条删除。
  */
 const MAX_LINE_CHAR_BASELINE = {
-  "src-tauri/src/search_multi.rs": 1,
-  "src/AppContent.tsx": 6,
+  "src/AppContent.tsx": 5,
   "src/AppPages.tsx": 7,
   "src/CacheSettingsPanel.tsx": 6,
   "src/DependencyViews.tsx": 14,
   "src/InputRulesPanel.tsx": 1,
-  "src/ReportActions.tsx": 7,
+  "src/ReportActions.tsx": 1,
   "src/ReportLogs.tsx": 1,
   "src/ReportOverview.tsx": 5,
   "src/ReportResultsTable.tsx": 12,
@@ -44,7 +43,7 @@ const MAX_LINE_CHAR_BASELINE = {
   "src/SettingsView.tsx": 7,
   "src/WorkspaceStrategyPanel.tsx": 2,
   "src/reportUtils.ts": 2,
-  "src/useAppActions.ts": 8,
+  "src/useAppActions.ts": 7,
   "src/utils-input.ts": 3,
 };
 

@@ -338,7 +338,7 @@ export async function verifyRemote(config, {
       response = await fetchImpl(endpoint, { redirect: "follow", signal });
     } catch (error) {
       const message = displayRequestError(error);
-      report(strict, "更新端点可达", `${endpointLabel}：${message}`);
+      report(!strict, "更新端点可达", `${endpointLabel}：${message}`);
       continue;
     }
     if (!response.ok) {
@@ -348,7 +348,7 @@ export async function verifyRemote(config, {
         // 响应体可能已被超时中止，清理失败不阻断后续端点检查。
       }
       report(
-        strict,
+        !strict,
         "更新端点存在 latest.json",
         `${endpointLabel} 返回 HTTP ${response.status}；应用内检查更新只会得到「缺少 latest.json 自动更新清单」`,
       );
