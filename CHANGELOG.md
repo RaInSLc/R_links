@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## [2026-12-06 15:46:00 +08:00] - 项目全景梳理与闭环评估（只读核验）
+
+- 范围：梳理 `mod_UI`（v0.2.47，提交基线 `790a7ae`）与 `报告\` 目录结构、前后端架构、质量门禁、远端发布/自动更新链路与本地 `release\` 交付产物，未修改产品源码。
+- 实测：`npm run check:size` 通过（4 个文件基线可下调）；`npm run lint` 0 error / 0 warning；`npm test -- --run` 22 文件 / 297 用例全通过；`cargo fmt -- --check` 0 差异；版本号 3 处一致（`0.2.47`）。
+- 关键发现：核心业务与质量门禁已闭环，但自动更新链路存在 2 处实测断口——`mod_UI\scripts\verify_updater.mjs` 第 341/350 行 `report(strict, ...)` 布尔反转缺陷导致严格模式误放行 404，以及 GitHub 仓库/远端 `latest.json` 匿名访问返回 HTTP 404；另 `release\portable-latest.txt` 与 `latest.json` 仍停留在 `0.2.46`，与 `0.2.47` portable EXE 错位。
+- 文档：完整评审保存至 `报告\ai_docs\评审\2026-12-06_评审_R_links项目全景梳理与闭环评估.md`。
+
 ## [2026-12-04 15:49:02 +08:00] - 落盘既有未提交优化工作并恢复 CI 全绿
 
 - 背景：此前 0.2.44–0.2.46 的功能改动一直停留在工作区未提交，导致已提交的 HEAD 实际无法编译（`DependencyNode.reason/repository`、`failure_kind`、`diagnostic_summary` 等仅存在于未提交代码），CI 在 clippy 阶段报编译错误。本轮把构成 0.2.47 构建的真实代码落盘。
