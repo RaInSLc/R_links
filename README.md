@@ -1,142 +1,72 @@
 # R Package Command Center
 
-`mod_UI` 是独立的 Tauri 2 + React + Rust 桌面项目，用于生成 R 包安装命令，并检索 CRAN、Bioconductor、r-universe 与 GitHub 包来源。
+**R Package Command Center** 是一款面向 Windows 的桌面工具，用于批量检索 **CRAN、Bioconductor（含历史版本）、r-universe、GitHub、R-Forge 与私有镜像** 中的 R 包来源，同时支持 **R 二进制、Pip、Conda** 多生态，并一键生成可直接执行的安装脚本与依赖分析报告。
 
+---
 
-## 1. 首次启动
+## 1. 下载与安装
 
-在 Windows PowerShell 中执行：
+前往本仓库右侧的 **[Releases](https://github.com/RaInSLc/R_links/releases/latest)** 下载最新版本：
 
-```powershell
-Set-Location -LiteralPath ".\mod_UI"
-npm ci
-npm run tauri dev
-```
+- **安装版（推荐）**：下载 `R.Package.Command.Center_*_x64-setup.exe` 或 `*.msi` 安装，支持应用内一键检查更新与签名校验安装。
+- **免安装便携版**：下载 `R_Package_Command_Center_Portable.exe`，无需安装，双击即可运行。
 
-启动成功后会弹出桌面窗口。不要只运行 `npm run dev`，该命令只启动网页开发服务，不会启动 Tauri 桌面壳。
+> 运行环境：Windows 10 / 11（系统通常已内置 Microsoft Edge WebView2 Runtime）。
 
-## 2. 日常开发启动
+---
 
-依赖已安装后，只需要：
+## 2. 快速上手
 
-```powershell
-Set-Location -LiteralPath ".\mod_UI"
-npm run tauri dev
-```
+### 第一步：输入要安装的包
+在「工作台」输入框中粘贴或导入包列表，支持多种常见格式，软件会自动清洗与识别：
+- 纯包名（每行一个，或用逗号、分号分隔）
+- 直接粘贴 R 代码，如 `install.packages(c("ggplot2", "dplyr"))`、`BiocManager::install("DESeq2")`
+- GitHub 仓库与子目录，如 `owner/repo`、`owner/repo/subdir`
+- R 包归档文件 URL（`.tar.gz`、`.zip` 等）
+- 通过工具栏一键**去重、排序、清空、导入文件**，或在「设置 → 输入规则」中自定义过滤关键词与正则。
 
-如果已经把 Rust 加入系统 `PATH`，可以省略 `$env:PATH = ...` 这一行。
+### 第二步：选择生态与安装策略
+- **切换生态**：支持 `R`、`R 二进制`、`Pip`、`Conda`。
+- **选择安装策略**：在工作台「配置策略」抽屉中可选择自动路由、私有镜像、BiocManager、GitHub、remotes、基础安装等策略，并可按需开启：
+  - **条件安装**（已安装则跳过）
+  - **安装依赖** / **依赖解析**（自动分析上游依赖图）
+  - **同步远程版本**
+  - **安装后验证** / **并行安装**
+  - **使用包结果缓存** / **全量检索**
 
-## 3. 构建安装包或可执行文件
+### 第三步：检索并导出安装脚本
+点击开始检索后，软件会实时展示每个包的来源、版本、匹配状态与耗时：
+- **一键复制与导出**：在「报告」页可直接复制合并指令、复制选中/全部指令、复制为完整脚本，或导出为 **CSV、Markdown、`renv.lock`、`DESCRIPTION`**。
+- **失败定向恢复**：支持一键「重试全部失败」「重试异常」，以及在依赖图中对失败的依赖节点单独重试。
+- **依赖图与反向依赖**：查看包依赖树、依赖清单与 CRAN 反向依赖关系。
 
-```powershell
-Set-Location -LiteralPath ".\mod_UI"
-npm run tauri build
-```
+---
 
-只验证集成构建、不打包安装器：
+## 3. 实用功能
 
-```powershell
-npm run tauri build -- --no-bundle
-```
+- **历史记录**：自动保存历史检索与生成记录，支持搜索筛选、分页浏览与一键恢复到工作台。
+- **结果缓存共享**：支持导出/导入缓存文件，便于团队或离线环境复用检索结果。
+- **网络与镜像配置**：支持自定义 CRAN 镜像、私有镜像地址（`setup.R` 一行接管）、Pip 索引、Conda 频道与网络代理，内置镜像测速与连通性检测。
+- **AI 辅助分析（可选）**：在「设置 → AI 设置」中接入兼容 OpenAI 接口的本地或远程模型，对检索结果与失败日志提供排查建议。
+- **应用内自动更新**：在侧栏版本区域点击检查更新，安装版可自动下载并通过签名校验完成升级。
 
-构建产物位于：
+---
 
-```text
-.\mod_UI\src-tauri\target\release\
-```
+## 4. 常见问题
 
-项目根目录的 `报告\build_exe.bat` 是 Windows 本地打包入口，会调用 `报告\build_exe.ps1`，执行 `npm ci` 和 `npm run tauri build` 后，将便携版 `mod_ui.exe` 复制为 `release\RLinks_UI.exe`。此脚本仅用于生成本地便携版，不生成自动更新清单。
+### GitHub 搜索经常触发限流怎么办？
+打开 **设置 → 网络设置**，填入个人 GitHub Token 即可大幅提升检索额度。Token 仅保存在本机应用数据目录，并在 Windows 下使用 **DPAPI 加密** 存储。
 
-本地打包推荐使用 `cd mod_UI && npm run package:local`：它会补齐被 npm 剥离的 `TEMP`/`TMP`/`USERPROFILE`、必要时重试、按有无签名密钥决定是否产出更新产物，并在存在 `.sig` 时生成并校验 `release/latest.json`。
+### 无法直连外网或需要使用内网私有镜像？
+- 在 **设置 → 网络设置** 中配置 HTTP / HTTPS / SOCKS5 代理，或切换为国内/内网 CRAN 镜像。
+- 若使用内网 R 私有镜像，可在策略中选择「私有镜像」，并在设置中填写镜像基地址。
 
-`release\` 是本地发布产物目录，默认不进入 Git。用于 GitHub Releases 的 `latest.json` 及所有更新签名（signature），由 GitHub Actions（`.github/workflows/release.yml`）在正式发版时自动生成并上传；发布前可用 `cd mod_UI && npm run verify:updater` 逐环校验公钥、私钥、清单与资产是否闭环。
+### 配置文件和历史记录保存在哪里？
+应用数据保存在本机 Windows 应用数据目录下，核心文件包括 `settings.json`（设置与加密凭据）和 `history.json`（历史记录）。若配置文件意外损坏，软件会自动备份为 `*.corrupt.<时间戳>.bak` 并回退到默认配置，不会导致无法启动。
 
-## 4. 必要环境
+---
 
-| 工具             | 用途                 | 检查命令            |
-| ---------------- | -------------------- | ------------------- |
-| Node.js          | 前端依赖与 Vite 构建 | `node --version`  |
-| npm              | 依赖安装与脚本运行   | `npm --version`   |
-| Rust / Cargo     | Tauri 后端编译       | `cargo --version` |
-| WebView2 Runtime | Windows 桌面 WebView | 系统通常已内置      |
-
-当前机器如果 `cargo` 不在 `PATH` 中，请先将 Rust 安装目录加入当前终端的 `PATH`。默认 rustup 安装路径通常为：
-
-```powershell
-$env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
-```
-
-## 5. 验证命令
-
-提交前建议执行：
-
-```powershell
-Set-Location -LiteralPath ".\mod_UI"
-npm run build
-cargo test --manifest-path .\src-tauri\Cargo.toml --locked
-cargo clippy --manifest-path .\src-tauri\Cargo.toml --all-targets --locked -- -D warnings
-npm run tauri build -- --no-bundle
-```
-
-## 6. 常见问题
-
-### `cargo` 或 `rustc` 不是命令
-
-Rust 已安装但当前终端没有加载路径。执行：
-
-```powershell
-$env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
-```
-
-然后重新运行 `cargo --version`。
-
-### 在网络盘上 Vite 构建报路径冲突
-
-Windows 映射盘与 UNC 路径混用时，Vite/Rollup 可能把同一文件解析成两个绝对路径。优先使用同一种路径启动，例如始终使用：
-
-```powershell
-Set-Location -LiteralPath ".\mod_UI"
-```
-
-
-
-### `npm ci` 很慢或失败
-
-先确认网络可访问 npm registry。不要手工删除 `package-lock.json`，它用于锁定依赖版本。必要时可以清理本机 npm 缓存后重试：
-
-```powershell
-npm cache verify
-npm ci
-```
-
-### GitHub 搜索经常限流
-
-在界面 `网络设置` 中填写 GitHub Token。Token 只保存到 Tauri 应用数据目录，不写入源码目录；Windows 下会使用 DPAPI 加密后写入 `settings.json`。
-
-## 7. 数据位置
-
-应用配置与历史记录保存在 Tauri 应用数据目录中，文件名为：
-
-```text
-settings.json
-history.json
-```
-
-当 JSON 损坏时，应用会自动备份为 `*.corrupt.<timestamp>.bak` 并回退到默认配置，避免启动失败。
-GitHub Token 在磁盘中保存为 `githubTokenProtected` 字段，旧版明文 `githubToken` 配置仍可读取，并会在下次保存时迁移为加密字段。
-
-## 8. 安全边界
-
-- 前端只保留剪贴板读写权限。
-- 外部浏览器搜索由 Rust 命令生成固定 `https://www.google.com/search?...` URL，前端不能打开任意 URL。
-- 生产环境启用 CSP，禁止远程脚本、对象、iframe 和表单提交。
-- CRAN 镜像、安装 URL、代理、GitHub 仓库名和输入规模均由 Rust 后端二次校验。
-- CRAN 镜像必须使用无凭据、无查询参数或片段的 HTTPS 目录 URL；`install_url` 仅接受无凭据、无查询参数或片段的 HTTPS R 包归档 URL（`.tar.gz`、`.tar.bz2`、`.tar.xz`、`.tgz`、`.zip`）。
-- 网络代理只允许无凭据的 http、https、socks5 或 socks5h 主机端口形式，不允许用户名、密码、路径、查询参数或片段。
-- GitHub Token 不经 `load_settings` 回传前端，磁盘持久化使用 Windows DPAPI 保护。
-- `node_modules\`、`dist\`、`src-tauri\target\` 不应提交。
-
-## 9. 许可证（仅限非商业用途）
+## 5. 许可证（仅限非商业用途）
 
 本项目采用 **PolyForm Noncommercial License 1.0.0**（非商业许可），允许个人学习、研究、测试及非商业组织在非商业目的下使用、修改和分发；**禁止任何商业用途**。完整条款见仓库根目录 [`LICENSE`](LICENSE)，或访问 <https://polyformproject.org/licenses/noncommercial/1.0.0>。
 

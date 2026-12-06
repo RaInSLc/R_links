@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## [2026-12-06 16:10:00 +08:00] - 清理公开仓库多余追踪条目并精简 README 为用户使用指南
+
+- 忽略规则：整理根目录 `.gitignore`，移除 `.gitignore` 自身误忽略项，将 `报告/`、`.agents/`、`.ai-iter/`、`.codex/`、`AGENTS.md` 等 AI 协作过程文件统一纳入忽略。
+- 仓库清理：使用 `git rm --cached` 从 Git 追踪中移除 `.agents/`、`报告/` 下 15 个历史文件与 `AGENTS.md`（本地磁盘文件完整保留，不受任何影响），公开仓库根目录仅保留 `.github/`、`mod_UI/`、`.gitignore`、`CHANGELOG.md`、`LICENSE`、`README.md`。
+- 文档优化：重写 `README.md`，移除所有编译与开发环境配置说明，聚焦下载安装、三步快速上手、实用功能、常见问题与非商用许可说明。
+
 ## [2026-12-06 16:04:00 +08:00] - GitHub 仓库设为公开并完成自动更新全链路验收
 
 - 仓库设置：已将 `https://github.com/RaInSLc/R_links` 可见性切换为 Public；核对非商用许可（PolyForm Noncommercial License 1.0.0）与 Release `v0.2.47 Latest` 展示正常。

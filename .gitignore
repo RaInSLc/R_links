@@ -25,10 +25,8 @@ release/
 scratch/
 temp_*.html
 
-# AI generated temporary code (not source)
-报告/*
-!报告/ai_codes/
-报告/ai_codes/*
+# AI 报告与临时脚本目录（仅保留本地，不纳入仓库）
+报告/
 mod_UI/.vscode
 # Node
 node_modules/
@@ -81,22 +79,22 @@ htmlcov/
 .tox/
 
 # AI tool config directories and files
+.agents/
+.ai-iter/
+.codex/
 .opencode/
 .claude/
 .codegraph/
 .gemini/
+.workbuddy*/
 .mcp.json
 opencode.jsonc
+AGENTS.md
 GEMINI.md
+codex安装.md
 
 # Other ignored directories
 doc/
 
-# AI tool documentation
-codex安装.md
-
 # Rust build artifacts (alternate target)
 target_build/
-
-# WorkBuddy 工具状态目录
-.workbuddy*/
